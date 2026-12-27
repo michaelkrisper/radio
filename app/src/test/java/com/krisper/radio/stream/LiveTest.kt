@@ -42,7 +42,7 @@ class LiveTest {
                     }
                 }
             }
-            println("${s.id}: Werbung=$ad, 5 s Musik nach ${(System.nanoTime() - t0) / 1_000_000} ms, ${AdCut.titleOf(out.toString())}")
+            println("${s.id} (${agent.take(6)}): Werbung=$ad, 5 s Musik nach ${(System.nanoTime() - t0) / 1_000_000} ms, ${AdCut.titleOf(out.toString())}")
             assertTrue("${s.id}: kein Titel", AdCut.titleOf(out.toString()).isNotEmpty())
             assertFalse("${s.id}: Werbung blieb drin", AdCut.isAd(out.toString()))
         }
