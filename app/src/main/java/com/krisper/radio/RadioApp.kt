@@ -28,9 +28,6 @@ class RadioApp : Application() {
     /** Whether an ad is being skipped right now. */
     val inAd = MutableStateFlow(false)
 
-    /** Playing or about to; no update is installed meanwhile. */
-    @Volatile var playing = false
-
     override fun onCreate() {
         super.onCreate()
         instance = this
