@@ -14,9 +14,9 @@ import java.security.MessageDigest
 
 /**
  * Self-update from GitHub releases. After every merge CI builds the APK and
- * publishes it together with `version.json`. The app checks when opened, downloads
- * a new version right away and installs it once it is in the background and nothing
- * plays: an update kills the process.
+ * publishes it together with `version.json`. The app checks when opened and once a day
+ * while the phone lies idle ([UpdateJob]), downloads a new version right away and
+ * installs it once it is in the background and nothing plays: an update kills the process.
  *
  * This works without a prompt because the app updates itself
  * (`USER_ACTION_NOT_REQUIRED` plus `UPDATE_PACKAGES_WITHOUT_USER_ACTION` in the
@@ -52,6 +52,7 @@ class Updater(private val app: RadioApp) {
         } catch (_: SecurityException) {
             // already owned by the system
         }
+        if (enabled) UpdateJob.schedule(app)
     }
 
     private val installed: Long get() = app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode
@@ -122,10 +123,8 @@ class Updater(private val app: RadioApp) {
                     up.state.value = "Update: confirm once when you next open the app"
                 }
                 PackageInstaller.STATUS_SUCCESS -> up.state.value = null
-                else -> {
-                    up.lastCheck = 0
-                    up.state.value = "Update failed: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}"
-                }
+                // Not again right away: Android asks if silent updates follow each other closely.
+                else -> up.state.value = "Update failed: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}"
             }
         }
     }
