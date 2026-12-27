@@ -1,15 +1,15 @@
-name: Idee oder Verbesserung
-description: Etwas Neues vorschlagen oder etwas Bestehendes verbessern
+name: Idea or improvement
+description: Suggest something new or improve something existing
 labels: [enhancement]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Worum geht es?
-      description: Was fehlt oder ist heute umständlich?
+      label: What is it about?
+      description: What is missing or cumbersome today?
     validations:
       required: true
   - type: textarea
     id: solution
     attributes:
-      label: Vorschlag
+      label: Suggestion

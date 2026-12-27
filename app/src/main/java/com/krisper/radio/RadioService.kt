@@ -2,9 +2,9 @@ package com.krisper.radio
 
 import android.app.PendingIntent
 import android.content.Intent
-import android.os.SystemClock
+import android.net.Uri
 import androidx.annotation.OptIn
-import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -28,14 +28,15 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.krisper.radio.stream.AdCutDataSource
 import com.krisper.radio.stream.Songs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Spielt die Sender: laeuft im Hintergrund, bedient Sperrbildschirm, Bluetooth und Android Auto. */
+/** Plays the stations: in the background, on the lock screen, via Bluetooth and Android Auto. */
 @OptIn(UnstableApi::class)
 class RadioService : MediaLibraryService() {
     private val app get() = application as RadioApp
@@ -46,13 +47,13 @@ class RadioService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         val http = DefaultHttpDataSource.Factory().setUserAgent(Station.USER_AGENT)
-            .setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000)
+            .setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000)
         val source = DataSource.Factory {
             AdCutDataSource(http.createDataSource(), ::songsOf) { app.inAd.value = it }
         }
         player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(ProgressiveMediaSource.Factory(source).setLoadErrorHandlingPolicy(Stubborn))
-            // Der Ersatzsong fuer Werbung kommt am Stueck: alles aufnehmen, was da ist.
+            // The song that replaces an ad arrives in one piece: take in all there is.
             .setLoadControl(
                 DefaultLoadControl.Builder()
                     .setBufferDurationsMs(BUFFER_MS, BUFFER_MS, 2_000, 5_000)
@@ -66,17 +67,18 @@ class RadioService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
-        // Die Sender liegen als Liste im Player, damit "weiter" den Sender
-        // wechselt; endet ein Strom, soll aber derselbe neu verbinden.
+        // The favorites form a playlist so that "next" switches stations; when a
+        // stream ends, though, the same one should reconnect.
         player.repeatMode = Player.REPEAT_MODE_ONE
         player.addListener(Events())
         session = MediaLibrarySession.Builder(this, player, Library())
+            // Would wake watch and Bluetooth every three seconds; a live stream has no position.
+            .setPeriodicPositionUpdateEnabled(false)
             .setSessionActivity(
                 PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
             )
             .build()
-        scope.launch { app.sleepAt.collectLatest(::sleep) }
-        // Wer nur ueber Kopfhoerer oder Auto hoert, oeffnet die App nie.
+        // Those who only listen via headphones or car never open the app.
         scope.launch(Dispatchers.IO) { app.updater.check() }
     }
 
@@ -84,6 +86,7 @@ class RadioService : MediaLibraryService() {
 
     override fun onDestroy() {
         scope.cancel()
+        showWidget(false)
         session.release()
         player.release()
         app.playing = false
@@ -91,38 +94,56 @@ class RadioService : MediaLibraryService() {
         super.onDestroy()
     }
 
-    private fun songsOf(uri: android.net.Uri): Songs {
-        val id = Station.entries.find { it.url == uri.toString() }?.id ?: "andere"
-        return Songs(File(cacheDir, "songs/$id"))
+    private fun showWidget(on: Boolean) {
+        val station = app.stations.find(player.currentMediaItem?.mediaId) ?: return
+        Widget.show(this, Widget.Now(on, station.name, player.mediaMetadata.title?.toString().orEmpty()))
     }
 
-    /** Zehn Sekunden leiser werden, dann Pause. */
-    private suspend fun sleep(at: Long?) {
-        player.volume = 1f
-        if (at == null) return
-        delay(at - SystemClock.elapsedRealtime() - FADE_STEPS * 1000L)
-        for (i in FADE_STEPS - 1 downTo 0) {
-            player.volume = i / FADE_STEPS.toFloat()
-            delay(1000)
-        }
-        player.pause()
-    }
+    private fun songsOf(uri: Uri, bytesPerS: Int) =
+        Songs(File(cacheDir, "songs/${uri.toString().hashCode().toUInt().toString(16)}"), bytesPerS)
 
     private inner class Events : Player.Listener {
+        private var title: String? = null
+        private var cover: Job? = null
+        private var pause: Job? = null
+
+        override fun onEvents(player: Player, events: Player.Events) = showWidget(player.playWhenReady && player.playerError == null)
+
+        /** Cover of the song, else the logo; shown on the lock screen as well. */
+        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
+            val now = mediaMetadata.title?.toString().orEmpty()
+            if (now == title) return
+            title = now
+            cover?.cancel()
+            cover = scope.launch {
+                val item = player.currentMediaItem ?: return@launch
+                val found = if (now.isEmpty()) null else withContext(Dispatchers.IO) { Covers.find(now) }
+                val art = (found ?: app.stations.find(item.mediaId)?.logo)?.ifEmpty { null }?.toUri()
+                if (item.mediaMetadata.artworkUri == art) return@launch
+                // Only the image changes: the player continues without interruption.
+                player.replaceMediaItem(
+                    player.currentMediaItemIndex,
+                    item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setArtworkUri(art).build()).build(),
+                )
+            }
+        }
+
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             app.playing = playWhenReady
+            pause?.cancel()
             if (playWhenReady) return
-            app.sleepAt.value = null
-            // Ein Update beendet den Prozess: erst, wenn es bei der Pause bleibt.
-            scope.launch {
-                delay(60_000)
+            pause = scope.launch {
+                // Only disconnecting ends the transfer: the kernel would keep receiving for minutes.
+                delay(30_000)
+                player.stop()
+                // An update kills the process: wait until the pause turns out to last.
+                delay(30_000)
                 app.updater.installIfIdle()
             }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            val id = mediaItem?.mediaId ?: return
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit { putString(LAST, id) }
+            app.last = mediaItem?.mediaId ?: return
         }
     }
 
@@ -143,13 +164,13 @@ class RadioService : MediaLibraryService() {
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String,
             page: Int, pageSize: Int, params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = Futures.immediateFuture(
-            LibraryResult.ofItemList(if (page == 0) Station.entries.map(::entry) else emptyList(), params),
+            LibraryResult.ofItemList(if (page == 0) app.stations.favorites.value.map(::entry) else emptyList(), params),
         )
 
         override fun onGetItem(
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String,
         ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(
-            Station.of(mediaId)?.let { LibraryResult.ofItem(entry(it), null) }
+            app.stations.find(mediaId)?.let { LibraryResult.ofItem(entry(it), null) }
                 ?: LibraryResult.ofError(androidx.media3.session.SessionError.ERROR_BAD_VALUE),
         )
 
@@ -162,29 +183,33 @@ class RadioService : MediaLibraryService() {
         override fun onPlaybackResumption(
             mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
-            Futures.immediateFuture(tuned(getSharedPreferences(PREFS, MODE_PRIVATE).getString(LAST, null)))
+            Futures.immediateFuture(tuned(app.last))
     }
 
-    /** Alle Sender als Liste, beim gewuenschten beginnend. */
+    /** The favorites as a playlist starting at the wanted one; a search hit plays alone. */
     private fun tuned(id: String?): MediaSession.MediaItemsWithStartPosition {
-        val start = Station.of(id) ?: Station.entries.first()
-        return MediaSession.MediaItemsWithStartPosition(Station.entries.map(::playable), start.ordinal, C.TIME_UNSET)
+        val favorites = app.stations.favorites.value
+        val start = favorites.indexOfFirst { it.id == id }
+        val other = if (start < 0) app.stations.find(id) else null
+        val list = if (other != null) listOf(other) else favorites
+        return MediaSession.MediaItemsWithStartPosition(list.map(::playable), start.coerceAtLeast(0), C.TIME_UNSET)
     }
 
-    /** Ohne Titel: ein gesetzter ginge dem laufenden Song aus dem Strom vor. */
+    /** Without a title: it would take precedence over the song title from the stream. */
     private fun playable(s: Station) = MediaItem.Builder().setMediaId(s.id).setUri(s.url).setMediaMetadata(
-        MediaMetadata.Builder().setArtist(s.title).setStation(s.title).setIsBrowsable(false).setIsPlayable(true).build(),
+        MediaMetadata.Builder().setArtist(s.name).setStation(s.name).setArtworkUri(s.logo.ifEmpty { null }?.toUri())
+            .setIsBrowsable(false).setIsPlayable(true).build(),
     ).build()
 
     private fun entry(s: Station) = MediaItem.Builder().setMediaId(s.id).setMediaMetadata(
-        MediaMetadata.Builder().setTitle(s.title).setSubtitle(s.sub)
+        MediaMetadata.Builder().setTitle(s.name).setSubtitle(s.sub).setArtworkUri(s.logo.ifEmpty { null }?.toUri())
             .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION).setIsBrowsable(false).setIsPlayable(true).build(),
     ).build()
 
     /**
-     * Im Funkloch weiterprobieren, statt nach drei Versuchen aufzugeben: haelt
-     * der Player an, darf der Dienst im Hintergrund nicht wieder anlaufen. Nach
-     * rund zehn Minuten ist Schluss, das kostet Strom.
+     * Keeps trying without reception instead of giving up after three attempts:
+     * once the player stops, the service must not start again from the
+     * background. Gives up after about ten minutes to save power.
      */
     private object Stubborn : DefaultLoadErrorHandlingPolicy() {
         override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
@@ -197,9 +222,6 @@ class RadioService : MediaLibraryService() {
     }
 
     private companion object {
-        const val PREFS = "radio"
-        const val LAST = "sender"
-        const val FADE_STEPS = 10
         const val BUFFER_MS = 600_000
         const val BUFFER_BYTES = 16 shl 20
     }

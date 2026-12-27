@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Compose malt alles; das Fenster soll nur beim Start nicht weiss aufblitzen. -->
+    <!-- Compose draws everything; this only keeps the window from flashing white at start. -->
     <style name="Theme.Radio" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
     </style>

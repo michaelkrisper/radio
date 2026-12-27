@@ -1,23 +1,23 @@
-name: Fehler melden
-description: Etwas funktioniert nicht wie erwartet
+name: Bug report
+description: Something does not work as expected
 labels: [bug]
 body:
   - type: textarea
     id: what
     attributes:
-      label: Was ist passiert?
-      description: Was hast du gemacht, was hast du erwartet, und was ist stattdessen passiert?
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Schritte zum Nachstellen
+      label: Steps to reproduce
       placeholder: |
         1. ...
         2. ...
   - type: input
     id: environment
     attributes:
-      label: Umgebung
-      description: Version, Gerät, Betriebssystem oder Browser
+      label: Environment
+      description: App version, station, device and Android version

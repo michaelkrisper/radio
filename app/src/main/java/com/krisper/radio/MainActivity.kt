@@ -32,13 +32,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Ein Update wartet auf eine Erlaubnis; die geht nur von vorne.
+        // An update waits for permission, which only a visible app can ask for.
         updater.confirm?.let {
             updater.confirm = null
             try {
                 startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: ActivityNotFoundException) {
-                // die Sitzung ist abgelaufen, die naechste Suche faengt neu an
+                // the session has expired, the next check starts over
             }
         }
     }

@@ -14,16 +14,16 @@ class AdCutTest {
     private val interval = 16_000
     private var clock = 0L
 
-    /** Ein Block, wie ihn die Sender schicken: Audio (lauter gleiche Bytes), dann Metadaten. */
+    /** A block as sent by the stations: audio (all the same byte), then metadata. */
     private fun block(fill: Char, meta: String = ""): ByteArray {
         val text = meta.toByteArray()
         val size = (text.size + 15) / 16
         return ByteArray(interval) { fill.code.toByte() } + size.toByte() + text.copyOf(size * 16)
     }
 
-    private fun cut(songs: Songs = Songs(tmp.root)) = AdCut(interval, songs) { clock }
+    private fun cut(songs: Songs = Songs(tmp.root, 16_000)) = AdCut(interval, 16_000, songs) { clock }
 
-    /** Alles durchschieben, in ungeraden Happen, und die Bloecke als "Zeichen:Titel" zurueck. */
+    /** Pushes everything through in odd bites and returns the blocks as "char:title". */
     private fun AdCut.run(vararg blocks: ByteArray): List<String> {
         val out = ByteArrayOutputStream()
         val buf = ByteArray(777)
@@ -40,7 +40,7 @@ class AdCutTest {
         var i = 0
         while (i < all.size) {
             val audio = all.copyOfRange(i, i + interval)
-            assertTrue("Block gemischt", audio.all { it == audio[0] })
+            assertTrue("mixed block", audio.all { it == audio[0] })
             val size = all[i + interval] * 16
             val meta = String(all, i + interval + 1, size).trimEnd('\u0000')
             res += audio[0].toInt().toChar() + ":" + AdCut.titleOf(meta)
@@ -87,12 +87,12 @@ class AdCutTest {
     }
 
     private fun stocked(fill: Char = 's', chunks: Int = 100): Songs {
-        val songs = Songs(tmp.root) { 1 }
+        val songs = Songs(tmp.root, 16_000) { 1 }
         val b = ByteArray(interval) { fill.code.toByte() }
         songs.heard(b, "")
-        songs.heard(b, "davor")
-        repeat(chunks) { songs.heard(b, "Vorrat - Song") }
-        songs.heard(b, "danach")
+        songs.heard(b, "before")
+        repeat(chunks) { songs.heard(b, "Spare - Song") }
+        songs.heard(b, "after")
         return songs
     }
 
@@ -102,7 +102,7 @@ class AdCutTest {
         assertEquals(emptyList<String>(), c.run(block('x', ffh), block('x')))
         clock += AdCut.WAIT_NS + 1
         val out = c.run(block('x'), block('x', "StreamTitle='Live - Song';"), block('m'))
-        assertEquals(List(100) { if (it == 0) "s:Vorrat - Song" else "s:" } + "m:Live - Song", out)
+        assertEquals(List(100) { if (it == 0) "s:Spare - Song" else "s:" } + "m:Live - Song", out)
     }
 
     @Test
@@ -121,6 +121,29 @@ class AdCutTest {
         c.run(block('x', ffh))
         clock += AdCut.WAIT_NS + 1
         assertEquals(emptyList<String>(), c.run(block('x')))
+    }
+
+    @Test
+    fun hours_at_a_wrong_bitrate_do_not_count_as_lead() {
+        val c = AdCut(interval, 14_000, stocked()) { clock }
+        repeat(2000) {
+            clock += 1_000_000_000
+            c.run(block('m', "StreamTitle='';"))
+        }
+        c.run(block('x', ffh))
+        clock += AdCut.WAIT_NS + 1
+        assertEquals(100, c.run(block('x')).size)
+    }
+
+    @Test
+    fun used_up_lead_calls_for_another_song() {
+        val c = cut(stocked())
+        c.run(block('x', ffh))
+        clock += 70_000_000_000
+        assertEquals(100, c.run(block('x'), block('x', "StreamTitle='Live - Song';")).size)
+        c.run(block('x', ffh))
+        clock += AdCut.WAIT_NS + 1
+        assertEquals(100, c.run(block('x')).size)
     }
 
     @Test

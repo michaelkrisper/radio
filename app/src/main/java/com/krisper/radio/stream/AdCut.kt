@@ -6,24 +6,24 @@ import java.nio.charset.CharacterCodingException
 import kotlin.math.min
 
 /**
- * Schneidet Werbung aus einem ICY-Strom. Der besteht aus Bloecken: `interval`
- * Bytes MP3, ein Laengenbyte, dann Metadaten (Titel). Beide Senderketten
- * kennzeichnen Werbung darin (FFH: `adw_ad='true'`, Antenne Vorarlberg:
- * `AdCreativeId='...'`). Solche Bloecke fallen weg; heraus kommt wieder ein
- * gueltiger ICY-Strom mit demselben Abstand.
+ * Cuts ads out of an ICY stream. It consists of blocks: `interval` bytes of
+ * audio, a length byte, then metadata (the title). There the big networks mark
+ * their ads (AdsWizz, e.g. FFH: `adw_ad='true'`; streaMonkey, e.g. Antenne
+ * Vorarlberg: `AdCreativeId='...'`). Such blocks are dropped; the result is a
+ * valid ICY stream with the same interval.
  *
- * Die Kennzeichnung steht hinter dem Block, in dem die Werbung anfaengt. Darum
- * wird jeder Block (rund eine Sekunde) gehalten, bis seine Metadaten da sind.
+ * The marker follows the block in which the ad starts. So every block (about a
+ * second) is held back until its metadata has arrived.
  *
- * Antenne Vorarlberg schickt Werbung in ein, zwei Sekunden durch, FFH fast in
- * Echtzeit: verwerfen allein gaebe dort 20 Sekunden Stille. Dauert es laenger
- * als [WAIT_NS], kommt darum ein ganzer Song aus dem Vorrat. Er spielt fertig,
- * danach geht der Sender ab dem Ende der Werbung weiter. Der Strom ist dann um
- * ein paar Minuten voraus, und solange das reicht, braucht es fuer weitere
- * Werbung keinen Ersatz.
+ * Antenne Vorarlberg sends an ad within a second or two, FFH almost in real
+ * time: dropping it would leave 20 seconds of silence. If it takes longer than
+ * [WAIT_NS], a whole spare song is inserted. It plays to its end, then the
+ * station continues from where the ad ended. From then on the stream is a few
+ * minutes ahead, and as long as that lasts further ads need no replacement.
  */
 class AdCut(
     private val interval: Int,
+    private val bytesPerS: Int,
     private val songs: Songs,
     private val nanos: () -> Long = System::nanoTime,
 ) {
@@ -35,15 +35,19 @@ class AdCut(
     private val out = ArrayDeque<ByteArray>()
     private var outPos = 0
     private var sentTitle = ""
-    private var sentBytes = 0L
-    private var firstSent = 0L
 
     private var title = ""
     private var dropped = 0
     private var adSince = 0L
     private var bridged = false
 
-    /** Ob gerade Werbung verworfen wird. */
+    /**
+     * Seconds gained by inserted songs. Not derived from bytes and clock: with
+     * AAC the declared bitrate is only approximate, so the error would keep growing.
+     */
+    private var ahead = 0L
+
+    /** Whether an ad is being dropped right now. */
     var inAd = false
         private set
 
@@ -74,7 +78,7 @@ class AdCut(
         }
     }
 
-    /** Was fertig ist; 0, wenn erst mehr hineinmuss. */
+    /** What is ready; 0 if more input is needed first. */
     fun read(dst: ByteArray, offset: Int, length: Int): Int {
         val head = out.firstOrNull() ?: return 0
         val n = min(length, head.size - outPos)
@@ -111,25 +115,21 @@ class AdCut(
             bridged = true
             bridge()
         }
-        // Falls ein Sender das Ende einmal nicht meldet: lieber Werbung als Stille.
-        if (dropped > MAX_AD_S * BYTES_PER_S) inAd = false
+        // In case a station fails to mark the end: rather an ad than silence.
+        if (dropped > MAX_AD_S * bytesPerS) inAd = false
+        if (!inAd) ahead = (ahead - (nanos() - adSince) / 1_000_000_000).coerceAtLeast(0)
     }
 
     private fun bridge() {
-        if (lead() > ENOUGH_S) return
+        if (ahead > ENOUGH_S) return
         val song = songs.next() ?: return
-        for (at in 0..song.mp3.size - interval step interval) {
-            emit(song.mp3.copyOfRange(at, at + interval), song.title)
+        ahead += song.audio.size / bytesPerS
+        for (at in 0..song.audio.size - interval step interval) {
+            emit(song.audio.copyOfRange(at, at + interval), song.title)
         }
     }
 
-    /** Sekunden, die schon geliefert, aber in Echtzeit noch nicht gespielt sein koennen. */
-    private fun lead(): Long =
-        if (sentBytes == 0L) 0 else sentBytes / BYTES_PER_S - (nanos() - firstSent) / 1_000_000_000
-
     private fun emit(chunk: ByteArray, title: String) {
-        if (sentBytes == 0L) firstSent = nanos()
-        sentBytes += chunk.size
         out += chunk
         out += if (title == sentTitle) NO_META else metaOf(title)
         sentTitle = title
@@ -137,9 +137,6 @@ class AdCut(
 
     companion object {
         private const val UNREAD = -1
-
-        /** Alle Sender schicken MP3 mit 128 kbit/s. */
-        const val BYTES_PER_S = 16_000
         private const val MAX_AD_S = 300
         const val WAIT_NS = 2_500_000_000L
         private const val ENOUGH_S = 45

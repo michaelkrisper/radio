@@ -1,21 +1,100 @@
 # Radio
 
-Internetradio für Android ohne Werbung: FFH Oldies, Oldies but Goldies (Antenne
-Vorarlberg) und FFH Weihnachtsklassiker.
+Internet radio for Android without ads: your favorite stations in a grid, one tap to
+play.
 
-Die App spielt die Originalströme direkt vom Sender. Ob die Senderketten Werbung
-einschieben, hängt von der Kennung des Players ab; die App meldet sich so, dass
-meist keine kommt. Kommt doch welche, steht sie in den Metadaten des Stroms, und
-die App verwirft diese Abschnitte. Dauert das (FFH schickt Werbung fast in Echtzeit), läuft so lange ein
-ganzer Song, den sie vorher bei diesem Sender mitgeschnitten hat. Danach geht der
-Sender ab dem Ende der Werbung weiter, ein paar Minuten zeitversetzt. Nur beim
-allerersten Start eines Senders ist noch kein Song da, dann bleibt es bis zu
-20 Sekunden still. Was ein Sender nicht kennzeichnet, etwa Eigenwerbung im
-Programm, bleibt drin.
+[![CI](https://github.com/michaelkrisper/radio/actions/workflows/ci.yml/badge.svg)](https://github.com/michaelkrisper/radio/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/michaelkrisper/radio?label=release)](https://github.com/michaelkrisper/radio/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Android 14+](https://img.shields.io/badge/Android-14%2B-3ddc84?logo=android&logoColor=white)
 
-Dazu: Bedienung über Sperrbildschirm und Bluetooth, Android Auto, Einschlafzeit,
-Weiterspielen nach Funklöchern.
+**[Download radio.apk](https://github.com/michaelkrisper/radio/releases/latest/download/radio.apk)**
 
-Installiert wird einmal von radio.krisperapps.de (mit Passwort), danach
-aktualisiert sich die App selbst. Bauen und Mitarbeit: [CLAUDE.md](CLAUDE.md),
-[CONTRIBUTING.md](CONTRIBUTING.md).
+<p align="center">
+  <img src="docs/favorites.png" width="300" alt="Favorites as a grid of station logos, below a bar with cover, song title and pause button">
+  &nbsp;&nbsp;
+  <img src="docs/search.png" width="300" alt="Station search with filters for country and sort order and a heart next to each station">
+</p>
+
+## Features
+
+- **Skips ads** that stations mark in their stream and fills the gap with music
+- **Tens of thousands of stations** from the free directory
+  [radio-browser.info](https://www.radio-browser.info), by name or country, sorted by
+  clicks, votes or trend
+- **Favorites in a grid** with station logos
+- **Covers** of the current song, on the lock screen as well
+- **Widget** to start and stop: 1x1, or wider with station and song
+- **System media controls:** notification, lock screen, headphones, Android Auto
+- **Keeps playing** through gaps in reception
+- **Updates itself** from the GitHub releases, no store needed
+- **No account, no tracking, no backend**
+
+## Install
+
+1. Open the [download link](https://github.com/michaelkrisper/radio/releases/latest/download/radio.apk)
+   on your phone (Android 14 or newer).
+2. Tap the downloaded file and choose _Install_. The first time, Android asks
+   whether your browser may install apps.
+
+From then on the app keeps itself up to date. It downloads a new version when
+opened and installs it once nothing plays and the app is closed. For the first
+update Android asks once whether the app may install updates.
+
+## Usage
+
+- Tap a station to play it, tap again to pause.
+- _Find stations_ opens the search. A tap plays a station, the heart adds it to the
+  favorites.
+- Press and hold a favorite to move it to the front or remove it.
+- For the widget, press and hold the home screen, choose _Widgets_, then _Radio_.
+  Drag its edge to make it wider.
+
+## How ads are skipped
+
+Stations send the song title within the audio stream. The big ad systems mark their
+ads in the same place, and the app drops everything between those markers. Three cases:
+
+- **No ad at all:** whether ads are inserted on connecting depends on how a player
+  identifies itself. For the way this app does, mostly none are.
+- **Short gap:** some stations send an ad faster than real time. The music simply
+  starts a moment later.
+- **Long gap:** others send it in real time. Meanwhile the app plays a whole song it
+  recorded earlier from the same station, then continues where the ad ended, a few
+  minutes behind live. Until a first song has been recorded, up to 30 seconds of
+  silence remain.
+
+Ads a station does not mark, such as those read by the host, cannot be recognized.
+
+## Data usage and privacy
+
+At 128 kbit/s an hour of listening takes about 60 MB. After half a minute of pause
+the app disconnects from the station.
+
+The app talks to these services only:
+
+| Service | What for | What it receives |
+| --- | --- | --- |
+| the station and the host of its logo | audio stream, logo | a normal request |
+| radio-browser.info | station search | search term, country |
+| Apple iTunes search | covers | artist and title of the song |
+| GitHub | updates | a normal request |
+
+Recorded songs stay in the app's cache on the phone, 30 at most; older ones are
+deleted.
+
+## Build
+
+JDK 25 or newer and the Android SDK (`sdk.dir` in `local.properties`):
+
+```sh
+./gradlew installDebug
+```
+
+Kotlin, Jetpack Compose and Media3, no libraries besides AndroidX. Debug builds do not
+update themselves. For how changes get in, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE). This project is not affiliated with any station. Station names, logos
+and covers belong to their owners; the app loads them from the web at runtime.

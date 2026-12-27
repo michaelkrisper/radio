@@ -1,9 +1,8 @@
 name: Release
 
-# Bundles everything merged since the last release: tags main with the next
-# minor or major version and publishes a GitHub release listing the merged
-# pull requests and closed tickets. Patch versions are tagged automatically by
-# CI on every merge and get no release of their own.
+# Bundles everything merged since the last minor or major release: tags main with
+# the next one and publishes a GitHub release listing the merged pull requests and
+# closed tickets. Patch versions are tagged and released by CI on every merge.
 
 on:
   workflow_dispatch:
@@ -27,7 +26,7 @@ concurrency:
 jobs:
   release:
     name: Release
-    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
@@ -37,6 +36,5 @@ jobs:
           BUMP: ${{ inputs.bump }}
           GH_TOKEN: ${{ github.token }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          # Workflows to start on main afterwards, e.g. a deploy that stamps the
-          # version into the app. Empty: none.
-          DISPATCH: ""
+          # Builds the APK and attaches it to the new release.
+          DISPATCH: ci.yml

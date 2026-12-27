@@ -9,11 +9,11 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
 import java.io.InterruptedIOException
 
-/** Haengt [AdCut] zwischen die Verbindung und ExoPlayer, der den ICY-Strom selbst liest. */
+/** Puts [AdCut] between the connection and ExoPlayer, which parses the ICY stream itself. */
 @OptIn(UnstableApi::class)
 class AdCutDataSource(
     private val upstream: DataSource,
-    private val songs: (Uri) -> Songs,
+    private val songs: (Uri, Int) -> Songs,
     private val onAd: (Boolean) -> Unit,
 ) : DataSource {
     private var cut: AdCut? = null
@@ -22,12 +22,16 @@ class AdCutDataSource(
     override fun open(dataSpec: DataSpec): Long {
         cut = null
         val length = upstream.open(dataSpec)
-        val interval = upstream.responseHeaders.entries
-            .firstOrNull { it.key.equals("icy-metaint", ignoreCase = true) }
-            ?.value?.firstOrNull()?.toIntOrNull() ?: 0
-        if (interval > 0) cut = AdCut(interval, songs(dataSpec.uri))
+        val interval = header("icy-metaint") ?: 0
+        val bytesPerS = (header("icy-br")?.takeIf { it in 8..2000 } ?: 128) * 125
+        if (interval > 0) cut = AdCut(interval, bytesPerS, songs(dataSpec.uri, bytesPerS))
         return length
     }
+
+    /** Some servers send values twice ("128, 128"). */
+    private fun header(name: String): Int? = upstream.responseHeaders.entries
+        .firstOrNull { it.key.equals(name, ignoreCase = true) }
+        ?.value?.firstOrNull()?.substringBefore(',')?.trim()?.toIntOrNull()
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         if (length == 0) return 0
@@ -35,8 +39,8 @@ class AdCutDataSource(
         while (true) {
             val ready = cut.read(buffer, offset, length)
             if (ready > 0) return ready
-            // Waehrend Werbung wegfaellt, kommt hier lange nichts heraus; ein
-            // Senderwechsel muss trotzdem durchkommen.
+            // Nothing comes out for a long time while an ad is skipped; switching
+            // stations has to work nevertheless.
             if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
             val got = upstream.read(chunk, 0, chunk.size)
             if (got == C.RESULT_END_OF_INPUT) return got

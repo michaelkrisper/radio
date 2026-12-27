@@ -3,9 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Versionen gibt es nur als Git-Tags (vX.Y.Z), nie in Dateien: die CI reicht
-// ihren frischen Tag als -PradioVersion herein, lokal gilt der letzte Tag. Am
-// versionCode erkennt das Selbst-Update, ob der Server Neueres hat.
+// Versions exist only as git tags (vX.Y.Z), never in files: CI passes its fresh
+// tag as -PradioVersion, local builds use the latest tag. The self-update compares
+// the versionCode with the one of the latest release.
 val radioVersion: String = providers.gradleProperty("radioVersion").orNull
     ?: providers.exec {
         commandLine("git", "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*")
@@ -15,25 +15,25 @@ val radioVersion: String = providers.gradleProperty("radioVersion").orNull
 
 fun versionCodeOf(v: String): Int {
     val (major, minor, patch) = v.removePrefix("v").split('.').map(String::toInt)
-    // ohne Tag (flacher Checkout der CI) 0.0.0, aber Android verlangt mindestens 1
+    // 0.0.0 without a tag (shallow checkout in CI), but Android requires at least 1
     return (major * 1_000_000 + minor * 1_000 + patch).coerceAtLeast(1)
 }
 
 android {
     namespace = "com.krisper.radio"
-    // Compose 1.13 verlangt mindestens 37.1.
+    // Compose 1.13 requires at least 37.1.
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
         applicationId = "com.krisper.radio"
-        // Android 14 ist das aelteste unterstuetzte System.
+        // Android 14 is the oldest supported version.
         minSdk = 34
         targetSdk = 37
         versionCode = versionCodeOf(radioVersion)
         versionName = radioVersion.removePrefix("v")
-        androidResources { localeFilters += listOf("de") }
+        androidResources { localeFilters += listOf("en") }
     }
 
     packaging {
@@ -55,7 +55,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Derselbe Schluessel wie jede Installation, sonst nimmt Android das Update nicht.
+            // The same key as every installation, otherwise Android rejects the update.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -73,13 +73,13 @@ android {
 
 kotlin {
     compilerOptions {
-        // Mit CI=true ist jede Warnung ein Fehler.
+        // With CI=true every warning is an error.
         allWarningsAsErrors = providers.environmentVariable("CI").isPresent
     }
 }
 
-// Jede direkte Abhaengigkeit in der neuesten stabilen Fassung ("+"). Eine
-// Vorabversion, die eine fremde Bibliothek fest verlangt, bleibt erlaubt.
+// Every direct dependency in its latest stable version ("+"). A pre-release
+// that a third-party library strictly requires remains allowed.
 val unstable = Regex("(?i).*[.-](alpha|beta|rc|dev|eap|snapshot|m\\d).*")
 configurations.configureEach {
     val conf = this
@@ -87,7 +87,7 @@ configurations.configureEach {
         val ours = conf.allDependencies.any {
             it.group == candidate.group && it.name == candidate.module && it.version == "+"
         }
-        if (ours && unstable.matches(candidate.version)) reject("keine stabile Fassung")
+        if (ours && unstable.matches(candidate.version)) reject("not a stable version")
     }
 }
 
@@ -104,6 +104,6 @@ dependencies {
     implementation("androidx.media3:media3-session:+")
 
     testImplementation("junit:junit:+")
-    // Auf dem Geraet Teil von Android, in den Unit-Tests sonst nur Attrappen.
+    // Part of Android on the device, only stubs in unit tests otherwise.
     testImplementation("org.json:json:+")
 }

@@ -1,36 +1,36 @@
-# Mitarbeit
+# Contributing
 
-## Ablauf
+## Workflow
 
-1. Jede Änderung beginnt mit einem Ticket (Issue): Fehlermeldung oder Idee.
-2. Gearbeitet wird auf einem Branch zum Ticket. `gh issue develop <nr> --checkout`
-   legt `<nr>-<titel>` an.
-3. Pull Request gegen `main` öffnen. Der Check _Tickets_ verknüpft das Ticket
-   (`Closes #<nr>`); ein Pull Request ohne Ticket schlägt fehl.
-4. Die CI läuft bei jedem Pull Request. Sind alle Checks grün, merged
-   _Auto-merge_ ihn per Squash. Solange er nicht fertig ist, als Entwurf
-   (Draft) öffnen.
-5. Der Merge schließt das Ticket. `main` ist immer der letztgültige Stand
-   (trunk-based development).
+1. Every change starts with an issue: a bug report or an idea.
+2. Work happens on a branch for that issue. `gh issue develop <no> --checkout`
+   creates `<no>-<title>`.
+3. Open a pull request against `main`. The _Tickets_ check links the issue
+   (`Closes #<no>`); a pull request without an issue fails.
+4. CI runs on every pull request. Once all checks are green, _Auto-merge_
+   squash-merges it, except for pull requests from forks, which the maintainer
+   merges by hand. Open unfinished work as a draft.
+5. Merging closes the issue. `main` is always the current state (trunk-based
+   development).
 
-## Versionen und Releases
+## Versions and releases
 
-- Versionen folgen [Semantic Versioning](https://semver.org) und existieren
-  nur als Git-Tags (`vMAJOR.MINOR.PATCH`).
-- Die CI versieht jeden Merge auf `main` mit der nächsten Patchversion.
-- Ein Release fasst alles seit dem letzten zusammen:
-  _Actions → Release → Run workflow_, dann `minor` oder `major` wählen. Der
-  Workflow taggt `main` und veröffentlicht ein GitHub-Release mit den
-  gemergten Pull Requests und geschlossenen Tickets.
+- Versions follow [Semantic Versioning](https://semver.org) and exist only as git
+  tags (`vMAJOR.MINOR.PATCH`).
+- CI gives every merge to `main` the next patch version and publishes it as a
+  GitHub release with the signed APK. Installed apps update themselves from there.
+- For a minor or major version run _Actions → Release → Run workflow_. It tags
+  `main`, publishes a release listing the merged pull requests and closed issues,
+  and has CI attach the APK.
 
-## Entwicklung
+## Development
 
-JDK 25 oder neuer und das Android-SDK (`sdk.dir` in `local.properties`). Vor jedem
-Commit, wie in der CI:
+JDK 25 or newer and the Android SDK (`sdk.dir` in `local.properties`). Before every
+commit, as in CI:
 
 ```sh
 CI=true ./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
 ```
 
-`CI=true` macht jede Kotlin-Warnung zum Fehler, Lint-Warnungen sind es immer
+`CI=true` turns every Kotlin warning into an error; lint warnings always are
 (`app/lint.xml`).

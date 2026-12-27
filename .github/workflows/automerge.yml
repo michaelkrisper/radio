@@ -13,7 +13,6 @@ on:
 
 permissions:
   actions: write
-  # Private repos need these to read the pull request's check results.
   checks: read
   statuses: read
   contents: write
@@ -25,7 +24,7 @@ jobs:
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success'
-    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     concurrency:
       group: automerge-${{ github.event.workflow_run.head_sha }}
     steps:
