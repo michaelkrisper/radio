@@ -154,6 +154,21 @@ class RadioService : MediaLibraryService() {
     }
 
     private inner class Library : MediaLibrarySession.Callback {
+        /** On the watch there is only room for pause: no switching of stations. */
+        override fun onConnectAsync(
+            session: MediaSession, controller: MediaSession.ControllerInfo,
+        ): ListenableFuture<MediaSession.ConnectionResult> {
+            if (controller.packageName != WATCH || !controller.isTrusted) return super.onConnectAsync(session, controller)
+            return Futures.immediateFuture(
+                MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller).setAvailablePlayerCommands(
+                    MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon().removeAll(
+                        Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                        Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                    ).build(),
+                ).build(),
+            )
+        }
+
         override fun onGetLibraryRoot(
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?,
         ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(
@@ -228,6 +243,7 @@ class RadioService : MediaLibraryService() {
     }
 
     private companion object {
+        const val WATCH = "com.google.android.apps.wear.companion"
         const val BUFFER_MS = 600_000
         const val BUFFER_BYTES = 16 shl 20
     }

@@ -63,6 +63,8 @@ RADIO_LIVE=1 ./gradlew :app:testDebugUnitTest --rerun --tests '*LiveTest*'  # as
 - Any renderer that keeps the default `getDurationToProgressUs` makes the player wake up
   every 10 ms despite dynamic scheduling. Hence `TitleRenderer`: 4.3 instead of 6.8 s of
   CPU per minute (Pixel 11 Pro, screen off).
+- Media3 lets a controller only read unless it can see its app and finds it trusted;
+  without `<queries>` in the manifest the watch shows the song but cannot pause.
 - The search leaves out HLS stations: their streams carry neither titles nor ad
   markers, and the player would need another module.
 - Leave the title of a `MediaItem` empty, otherwise it hides the song title.
