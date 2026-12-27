@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,24 +34,36 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.krisper.radio.Covers
 
+private enum class Pane { FAVORITES, SEARCH, SONGS }
+
 @Composable
 fun RadioScreen(model: RadioModel) {
     val state by model.state.collectAsStateWithLifecycle()
     val favorites by model.favorites.collectAsStateWithLifecycle()
     val update by model.update.collectAsStateWithLifecycle()
-    var searching by rememberSaveable { mutableStateOf(false) }
-    BackHandler(searching) { searching = false }
+    var pane by rememberSaveable { mutableStateOf(Pane.FAVORITES) }
+    // The station whose saved songs are listed, null for all.
+    var from by rememberSaveable { mutableStateOf<String?>(null) }
+    val back = { pane = Pane.FAVORITES }
+    BackHandler(pane != Pane.FAVORITES, back)
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().imePadding()) {
-        if (searching) {
-            SearchPane(model, state, favorites, Modifier.weight(1f)) { searching = false }
-        } else {
-            FavoritesPane(model, state, favorites, Modifier.weight(1f)) {
-                searching = true
-                if (model.search.value.found.isEmpty()) model.find()
-            }
+        when (pane) {
+            Pane.SEARCH -> SearchPane(model, state, favorites, Modifier.weight(1f), back)
+            Pane.SONGS -> SongsPane(model, state, from, { from = it }, Modifier.weight(1f), back)
+            Pane.FAVORITES -> FavoritesPane(
+                model, state, favorites, Modifier.weight(1f),
+                onSongs = {
+                    from = it
+                    pane = Pane.SONGS
+                },
+                onSearch = {
+                    pane = Pane.SEARCH
+                    if (model.search.value.found.isEmpty()) model.find()
+                },
+            )
         }
         NowPlaying(model, state)
-        if (!searching) {
+        if (pane == Pane.FAVORITES) {
             Text(
                 update ?: "v${model.version}",
                 Modifier.align(Alignment.CenterHorizontally).padding(bottom = 4.dp),
@@ -64,22 +77,22 @@ fun RadioScreen(model: RadioModel) {
 /** Bar at the bottom: cover or logo, song, pause. */
 @Composable
 private fun NowPlaying(model: RadioModel, state: RadioModel.State) {
-    val station = state.station ?: return
+    val id = state.id ?: return
     val inAd by model.inAd.collectAsStateWithLifecycle()
     Surface(
-        onClick = { model.tap(station) },
+        onClick = { model.tap(id) },
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Picture(state.art, station.name, Modifier.size(84.dp).clip(RoundedCornerShape(14.dp)))
+            Picture(state.art, state.station, Modifier.size(84.dp).clip(RoundedCornerShape(14.dp)))
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 val (artist, song) = Covers.split(state.title)
                 val line = when {
-                    state.failed -> "Station not reachable"
+                    state.failed -> if (state.saved) "Cannot be played" else "Station not reachable"
                     state.on && state.loading -> if (inAd) "Skipping ad …" else "Connecting …"
-                    song.isEmpty() -> station.name
+                    song.isEmpty() -> state.station
                     else -> song
                 }
                 Text(
@@ -88,14 +101,19 @@ private fun NowPlaying(model: RadioModel, state: RadioModel.State) {
                     style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 if (artist != null) Text(artist, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (line != station.name) {
+                if (line != state.station) {
                     Text(
-                        station.name, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        if (state.saved) "Offline · ${state.station}" else state.station, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            IconButton(onClick = { model.tap(station) }, Modifier.size(60.dp)) {
+            if (state.saved) {
+                IconButton({ model.next() }) {
+                    Icon(Icons.Rounded.SkipNext, contentDescription = "Next song", Modifier.size(32.dp), MaterialTheme.colorScheme.primary)
+                }
+            }
+            IconButton(onClick = { model.tap(id) }, Modifier.size(60.dp)) {
                 if (state.on && state.loading) {
                     CircularProgressIndicator(Modifier.size(36.dp))
                 } else {

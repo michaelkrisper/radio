@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing leaves the device: only favorites, spare songs and the last station. -->
+<!-- Nothing leaves the device: only favorites, saved songs and the last station. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" />

@@ -37,8 +37,10 @@ class StationsTest {
         val s = Stations(file)
         assertEquals(Station.DEFAULTS, s.favorites.value)
         assertNull(s.find("r"))
+        assertNull(s.find(null))
         s.show(listOf(rock))
         assertEquals(rock, s.find("r"))
+        assertEquals(rock, s.at(rock.url))
     }
 
     @Test

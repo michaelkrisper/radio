@@ -13,6 +13,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -20,6 +21,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -27,7 +29,7 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.krisper.radio.stream.AdCutDataSource
-import com.krisper.radio.stream.Songs
+import com.krisper.radio.stream.Recorder
 import com.krisper.radio.stream.TitleRenderer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,9 +38,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
-/** Plays the stations: in the background, on the lock screen, via Bluetooth and Android Auto. */
+/** Plays the stations and the saved songs: in the background, on the lock screen, via Bluetooth and Android Auto. */
 @OptIn(UnstableApi::class, ExperimentalApi::class)
 class RadioService : MediaLibraryService() {
     private val app get() = application as RadioApp
@@ -51,10 +52,12 @@ class RadioService : MediaLibraryService() {
         val http = DefaultHttpDataSource.Factory().setUserAgent(Station.USER_AGENT)
             .setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000)
         val source = DataSource.Factory {
-            AdCutDataSource(http.createDataSource(), ::songsOf) { app.inAd.value = it }
+            AdCutDataSource(DefaultDataSource(this, http.createDataSource()), ::recorder) { app.inAd.value = it }
         }
+        // Saved songs are plain streams without an index: seeking goes by the bitrate.
+        val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
         player = ExoPlayer.Builder(this, TitleRenderer.Factory(this))
-            .setMediaSourceFactory(ProgressiveMediaSource.Factory(source).setLoadErrorHandlingPolicy(Stubborn))
+            .setMediaSourceFactory(ProgressiveMediaSource.Factory(source, extractors).setLoadErrorHandlingPolicy(Stubborn))
             // The song that replaces an ad arrives in one piece: take in all there is.
             .setLoadControl(
                 DefaultLoadControl.Builder()
@@ -73,9 +76,6 @@ class RadioService : MediaLibraryService() {
             .experimentalSetDynamicSchedulingEnabled(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
-        // The favorites form a playlist so that "next" switches stations; when a
-        // stream ends, though, the same one should reconnect.
-        player.repeatMode = Player.REPEAT_MODE_ONE
         player.addListener(Events())
         session = MediaLibrarySession.Builder(this, player, Library())
             // Would wake watch and Bluetooth every three seconds; a live stream has no position.
@@ -86,6 +86,13 @@ class RadioService : MediaLibraryService() {
             .build()
         // Those who only listen via headphones or car never open the app.
         scope.launch(Dispatchers.IO) { app.updater.check() }
+        // Each new song gets its cover while there is a network.
+        scope.launch {
+            app.songs.all.collect { all ->
+                val song = all.find { it.art == null } ?: return@collect
+                withContext(Dispatchers.IO) { app.songs.cover(song, Covers.image(song.title)) }
+            }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session
@@ -101,12 +108,12 @@ class RadioService : MediaLibraryService() {
     }
 
     private fun showWidget(on: Boolean) {
-        val station = app.stations.find(player.currentMediaItem?.mediaId) ?: return
-        Widget.show(this, Widget.Now(on, station.name, player.mediaMetadata.title?.toString().orEmpty()))
+        val item = player.currentMediaItem ?: return
+        Widget.show(this, Widget.Now(on, item.mediaMetadata.station?.toString().orEmpty(), player.mediaMetadata.title?.toString().orEmpty()))
     }
 
-    private fun songsOf(uri: Uri, bytesPerS: Int) =
-        Songs(File(cacheDir, "songs/${uri.toString().hashCode().toUInt().toString(16)}"), bytesPerS)
+    private fun recorder(uri: Uri, format: String, bytesPerS: Int): Recorder? =
+        app.stations.at(uri.toString())?.let { Recorder(app.songs, it, format, bytesPerS) }
 
     private inner class Events : Player.Listener {
         private var title: String? = null
@@ -123,6 +130,8 @@ class RadioService : MediaLibraryService() {
             cover?.cancel()
             cover = scope.launch {
                 val item = player.currentMediaItem ?: return@launch
+                // A saved song brings its cover along.
+                if (app.songs.find(item.mediaId) != null) return@launch
                 val found = if (now.isEmpty()) null else withContext(Dispatchers.IO) { Covers.find(now) }
                 val art = (found ?: app.stations.find(item.mediaId)?.logo)?.ifEmpty { null }?.toUri()
                 if (item.mediaMetadata.artworkUri == art) return@launch
@@ -149,7 +158,11 @@ class RadioService : MediaLibraryService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            app.last = mediaItem?.mediaId ?: return
+            val id = mediaItem?.mediaId ?: return
+            app.last = id
+            // The favorites form a playlist so that "next" switches stations; when a
+            // stream ends, though, the same one should reconnect.
+            player.repeatMode = if (app.songs.find(id) == null) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_ALL
         }
     }
 
@@ -199,13 +212,21 @@ class RadioService : MediaLibraryService() {
             mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: List<MediaItem>,
             startIndex: Int, startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
-            Futures.immediateFuture(tuned(mediaItems.firstOrNull()?.mediaId))
+            Futures.immediateFuture(
+                mediaItems.mapNotNull { app.songs.find(it.mediaId) }.ifEmpty { null }?.let(::offline)
+                    ?: tuned(mediaItems.firstOrNull()?.mediaId),
+            )
 
         override fun onPlaybackResumption(
             mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
-            Futures.immediateFuture(tuned(app.last))
+            Futures.immediateFuture(
+                app.songs.find(app.last)?.let { s -> offline(app.songs.all.value.filter { it.station == s.station }.queue(s)) }
+                    ?: tuned(app.last),
+            )
     }
+
+    private fun offline(songs: List<Song>) = MediaSession.MediaItemsWithStartPosition(songs.map(::playable), 0, C.TIME_UNSET)
 
     /** The favorites as a playlist starting at the wanted one; a search hit plays alone. */
     private fun tuned(id: String?): MediaSession.MediaItemsWithStartPosition {
@@ -219,6 +240,12 @@ class RadioService : MediaLibraryService() {
     /** Without a title: it would take precedence over the song title from the stream. */
     private fun playable(s: Station) = MediaItem.Builder().setMediaId(s.id).setUri(s.url).setMediaMetadata(
         MediaMetadata.Builder().setArtist(s.name).setStation(s.name).setArtworkUri(s.logo.ifEmpty { null }?.toUri())
+            .setIsBrowsable(false).setIsPlayable(true).build(),
+    ).build()
+
+    private fun playable(s: Song) = MediaItem.Builder().setMediaId(s.mediaId).setUri(app.songs.audio(s).toUri()).setMediaMetadata(
+        MediaMetadata.Builder().setTitle(s.title).setArtist(s.from).setStation(s.from)
+            .setArtworkUri((s.art?.ifEmpty { null } ?: app.stations.find(s.station)?.logo?.ifEmpty { null })?.toUri())
             .setIsBrowsable(false).setIsPlayable(true).build(),
     ).build()
 

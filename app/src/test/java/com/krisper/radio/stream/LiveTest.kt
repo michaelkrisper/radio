@@ -4,16 +4,12 @@ import com.krisper.radio.Station
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import java.net.HttpURLConnection
 import java.net.URI
 
 /** Asks the real stations: `RADIO_LIVE=1 ./gradlew :app:testDebugUnitTest --rerun --tests '*LiveTest*'`. */
 class LiveTest {
-    @get:Rule val tmp = TemporaryFolder()
-
     @Test
     fun every_station_plays_music_without_the_ad() {
         assumeTrue(System.getenv("RADIO_LIVE") != null)
@@ -23,7 +19,7 @@ class LiveTest {
             c.setRequestProperty("User-Agent", agent)
             c.readTimeout = 15_000
             val bytesPerS = (c.getHeaderField("icy-br")?.toIntOrNull() ?: 128) * 125
-            val cut = AdCut(c.getHeaderField("icy-metaint").toInt(), bytesPerS, Songs(tmp.newFolder(), bytesPerS))
+            val cut = AdCut(c.getHeaderField("icy-metaint").toInt(), bytesPerS, null)
             val buf = ByteArray(4096)
             val out = StringBuilder()
             var got = 0

@@ -1,5 +1,7 @@
 package com.krisper.radio.stream
 
+import com.krisper.radio.Songs
+import com.krisper.radio.Station
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,7 +23,7 @@ class AdCutTest {
         return ByteArray(interval) { fill.code.toByte() } + size.toByte() + text.copyOf(size * 16)
     }
 
-    private fun cut(songs: Songs = Songs(tmp.root, 16_000)) = AdCut(interval, 16_000, songs) { clock }
+    private fun cut(recorder: Recorder? = null) = AdCut(interval, 16_000, recorder) { clock }
 
     /** Pushes everything through in odd bites and returns the blocks as "char:title". */
     private fun AdCut.run(vararg blocks: ByteArray): List<String> {
@@ -86,14 +88,10 @@ class AdCutTest {
         assertEquals(listOf("a:Marianne Rosenberg - Er gehört zu mir"), cut().run(b))
     }
 
-    private fun stocked(fill: Char = 's', chunks: Int = 100): Songs {
-        val songs = Songs(tmp.root, 16_000) { 1 }
-        val b = ByteArray(interval) { fill.code.toByte() }
-        songs.heard(b, "")
-        songs.heard(b, "before")
-        repeat(chunks) { songs.heard(b, "Spare - Song") }
-        songs.heard(b, "after")
-        return songs
+    /** With one saved song: a hundred blocks of "s". */
+    private fun stocked() = Recorder(Songs(tmp.root), Station("s", "Station", "", "http://x.example", ""), "f", 16_000).apply {
+        repeat(100) { heard(ByteArray(interval) { 's'.code.toByte() }, "Spare - Song") }
+        interrupted()
     }
 
     @Test
