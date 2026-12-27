@@ -6,7 +6,7 @@ Notes for Claude sessions in this repository.
 
 Internet radio for Android without ads: favorites in a grid, search via
 radio-browser.info, three stations to start with (`Station.DEFAULTS`). Kotlin +
-Compose + Media3, one module `:app`, `minSdk 34`. No backend. The README describes
+Compose + Media3, one module `:app`, `minSdk 37`. No backend. The README describes
 what the app does. Everything is in English: code, comments, app, issues.
 
 ## Commands

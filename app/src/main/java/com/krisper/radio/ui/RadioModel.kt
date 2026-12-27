@@ -2,7 +2,6 @@ package com.krisper.radio.ui
 
 import android.app.Application
 import android.content.ComponentName
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
@@ -67,7 +66,7 @@ class RadioModel(app: Application) : AndroidViewModel(app), Player.Listener {
                 it.addListener(this)
                 refresh(it)
             }
-        }, ContextCompat.getMainExecutor(app))
+        }, app.mainExecutor)
     }
 
     override fun onEvents(player: Player, events: Player.Events) = refresh(player)
