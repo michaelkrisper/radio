@@ -118,6 +118,7 @@ private fun Sleep(model: RadioModel) {
             if (left == null) "Einschlafen" else "Aus in $left min",
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onBackground,
         )
         for (min in listOf(15, 30, 60)) {
             FilterChip(selected = false, onClick = { model.sleepIn(min) }, label = { Text("$min") })
