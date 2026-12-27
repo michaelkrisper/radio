@@ -1,14 +1,13 @@
-// Nichts gepinnt: jedes Plugin und jede Bibliothek in der
-// neuesten stabilen Fassung. Bricht eine neue Version etwas, wird der Code
-// angepasst, nicht die Version festgehalten.
+// Nothing is pinned: every plugin and library in its latest stable version. If a
+// new version breaks something, the code is adapted instead of holding it back.
 buildscript {
     configurations.classpath {
         resolutionStrategy.componentSelection.all {
-            // Nur die Plugins selbst; was AGP fest mitbringt, bleibt, wie es ist.
+            // Only the plugins themselves; what AGP brings along stays as it is.
             if (candidate.module.endsWith(".gradle.plugin") &&
                 Regex("(?i).*[.-](alpha|beta|rc|dev|eap|snapshot|m\\d).*").matches(candidate.version)
             ) {
-                reject("keine stabile Fassung")
+                reject("not a stable version")
             }
         }
     }

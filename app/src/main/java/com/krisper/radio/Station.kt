@@ -1,25 +1,42 @@
 package com.krisper.radio
 
-/** Die Sender. `id` steht in Einstellungen und im Song-Vorrat: nicht umbenennen. */
-enum class Station(val id: String, val title: String, val sub: String, val url: String) {
-    FFH_OLDIES("ffh-oldies", "FFH Oldies", "Hits der 60er und 70er", "https://mp3.ffh.de/ffhchannels/hqoldies.mp3"),
-    AV_OLDIES(
-        "av-oldies", "Oldies but Goldies", "Antenne Vorarlberg",
-        "https://web.radio.antennevorarlberg.at/av-oldies/stream/mp3",
-    ),
-    FFH_XMAS(
-        "ffh-xmas", "Weihnachtsklassiker", "FFH",
-        "https://mp3.ffh.de/ffhchannels/hqxmasclassics.mp3",
-    ),
-    ;
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** `id` comes from the directory, except for [DEFAULTS]. */
+data class Station(val id: String, val name: String, val sub: String, val url: String, val logo: String) {
+    fun toJson(): JSONObject =
+        JSONObject().put("id", id).put("name", name).put("sub", sub).put("url", url).put("logo", logo)
 
     companion object {
         /**
-         * Beide Senderketten waehlen Werbung nach der Kennung des Players aus: bei
-         * dieser kam nie welche, bei Browser und Android meistens (Stand 2026-12).
+         * The big networks pick ads by the player's user agent: this one never got
+         * any, browsers and Android often did (as of 2026-12).
          */
         const val USER_AGENT = "Java/27"
 
-        fun of(id: String?): Station? = entries.find { it.id == id }
+        /** Favorites on first start, each with its best stream (AAC, 128 to 160 kbit/s). */
+        val DEFAULTS: List<Station> = listOf(
+            Station(
+                "av-oldies", "Oldies but Goldies", "Antenne Vorarlberg",
+                "https://web.radio.antennevorarlberg.at/av-oldies/stream/aacp",
+                "https://www.antennevorarlberg.at/static/base/img/apple-touch-icon.168e05c8048c.png",
+            ),
+            Station(
+                "ffh-oldies", "FFH Oldies", "Hits of the 60s and 70s",
+                "https://mp3.ffh.de/ffhchannels/hqoldies.aac",
+                "https://static.ffh.de/fileadmin/fm-dam/ffh.de/pages/musik/webradios/nologo/ffh_oldies_600x600_nologo.jpg",
+            ),
+            Station(
+                "ffh-xmas", "Weihnachtsklassiker", "FFH",
+                "https://mp3.ffh.de/ffhchannels/hqxmasclassics.aac",
+                "https://static.ffh.de/fileadmin/fm-dam/ffh.de/pages/musik/webradios/nologo/xmas-classix_600x600_nologo.jpg",
+            ),
+        )
+
+        fun of(o: JSONObject) =
+            Station(o.getString("id"), o.getString("name"), o.getString("sub"), o.getString("url"), o.getString("logo"))
+
+        fun parse(json: String): List<Station> = JSONArray(json).let { a -> List(a.length()) { of(a.getJSONObject(it)) } }
     }
 }

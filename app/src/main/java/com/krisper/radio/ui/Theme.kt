@@ -9,7 +9,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** Dunkel, eine Akzentfarbe, grosse Schrift: wie die Skala eines alten Radios. */
+/** Dark, one accent color, large type: like the dial of an old radio. */
 private val Scheme = darkColorScheme(
     primary = Color(0xFFFFB454),
     onPrimary = Color(0xFF14110D),

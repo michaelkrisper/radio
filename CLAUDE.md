@@ -1,71 +1,80 @@
 # CLAUDE.md
 
-Hinweise für Claude-Sessions in diesem Repository.
+Notes for Claude sessions in this repository.
 
-## Was das ist
+## What this is
 
-Internetradio-App ohne Werbung, drei feste Sender (`Station.kt`). Kotlin + Compose
-+ Media3, ein Modul `:app`, `minSdk 34`. Aufgebaut wie momo-apk. Kein Backend: der
-Server liefert nur das APK. Die README beschreibt, was die App tut.
+Internet radio for Android without ads: favorites in a grid, search via
+radio-browser.info, three stations to start with (`Station.DEFAULTS`). Kotlin +
+Compose + Media3, one module `:app`, `minSdk 34`. No backend. The README describes
+what the app does. Everything is in English: code, comments, app, issues.
 
-## Befehle
+## Commands
 
-JDK 25 oder neuer und Android-SDK (`sdk.dir` in `local.properties`).
+JDK 25 or newer and the Android SDK (`sdk.dir` in `local.properties`).
 
 ```sh
-CI=true ./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug  # wie die CI, vor jedem Commit
-RADIO_LIVE=1 ./gradlew :app:testDebugUnitTest --rerun --tests '*LiveTest*'  # fragt die Sender echt
-./gradlew installDebug && adb logcat -s ExoPlayerImpl AndroidRuntime        # aufs angesteckte Handy
+CI=true ./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug  # as in CI, before every commit
+RADIO_LIVE=1 ./gradlew :app:testDebugUnitTest --rerun --tests '*LiveTest*'  # asks the real stations
+./gradlew installDebug && adb logcat -s ExoPlayerImpl AndroidRuntime        # onto the connected phone
 ```
 
-## Abhängigkeiten
+## Dependencies
 
-- Nichts gepinnt: Plugins und Bibliotheken stehen auf `"+"`, ein Filter in den
-  Build-Dateien lässt nur stabile Fassungen durch. Bricht eine neue Version etwas,
-  wird der Code angepasst, nicht gepinnt.
-- Außer AndroidX (samt Media3) keine Abhängigkeit; so lassen.
+- Nothing is pinned: plugins and libraries are on `"+"`, a filter in the build files
+  lets only stable versions through. If a new version breaks something, adapt the
+  code instead of pinning.
+- No dependencies besides AndroidX (including Media3); keep it that way.
 
-## Nicht im Repo (gitignored, nie committen)
+## Architecture
 
-- `app/src/main/assets/update.json`: Zugang zu radio.krisperapps.de für das
-  Selbst-Update (`{"user","pass"}`). Ohne sucht die App keine Updates.
+- `stream/AdCut`: takes the ICY stream apart, drops blocks marked as ads and puts it
+  back together; pure logic, tested.
+- `stream/Songs`: spare songs per station (cache), played in place of ads.
+- `stream/AdCutDataSource`: puts both between HTTP and ExoPlayer.
+- `RadioService`: `MediaLibraryService` with ExoPlayer (background, Bluetooth,
+  Android Auto). The UI only talks to it through a `MediaController`.
+- `Stations`: favorites (`filesDir/favorites.json`) and the latest search hits; the
+  service looks up the station for a `mediaId` there. `Directory` is the search.
+- `Covers`: cover for a song title via the iTunes search; the service sets it as
+  `artworkUri`, so it also shows on the lock screen. `ui/Picture` loads images.
+- `Widget`: `RemoteViews` in two widths, redrawn by the service on changes only; its
+  button sends the play/pause key to the service.
+- `Updater`: self-update from GitHub releases; disabled in debug builds.
+- `RadioApp`: what they share (stations, ad being skipped, updater).
 
-## Architektur
+## Pitfalls
 
-- `stream/AdCut`: nimmt den ICY-Strom auseinander, verwirft als Werbung markierte
-  Blöcke und setzt ihn wieder zusammen; reine Logik, getestet.
-- `stream/Songs`: Vorrat ganzer Songs je Sender (Cache), Ersatz für Werbung.
-- `stream/AdCutDataSource`: hängt beides zwischen HTTP und ExoPlayer.
-- `RadioService`: `MediaLibraryService` mit ExoPlayer (Hintergrund, Bluetooth,
-  Android Auto). Die Oberfläche spricht nur über einen `MediaController` mit ihm.
-- `RadioApp`: was beide teilen (Einschlafzeit, Werbung läuft, Updater).
+- Ads are recognizable by metadata only: AdsWizz `adw_ad='true'`, streaMonkey
+  `AdCreativeId='...'` (as of 2026-12). Both insert them on connecting, though not
+  every time. Reconnecting helps only by chance, do not rely on it.
+- With `Station.USER_AGENT` no ad came in 18 of 18 attempts, with Android and browser
+  user agents mostly one did. This may change: `LiveTest` checks both.
+- The declared bitrate is only approximate for AAC: do not derive time from bytes
+  over long periods.
+- After a disconnect ExoPlayer reconnects a live stream only once its buffer is
+  empty; so the large buffer also bridges gaps in reception.
+- While playing in the background the player must not fall into `STATE_IDLE`: the
+  service would lose the foreground and could not start again. Hence `Stubborn`.
+- While paused, data keeps flowing even if the player no longer reads: the kernel
+  accepts megabytes. Only `player.stop()` disconnects; the service does so after
+  30 seconds.
+- The search leaves out HLS stations: their streams carry neither titles nor ad
+  markers, and the player would need another module.
+- Leave the title of a `MediaItem` empty, otherwise it hides the song title.
+- Self-update without a prompt needs `UPDATE_PACKAGES_WITHOUT_USER_ACTION` in the
+  manifest in addition to `USER_ACTION_NOT_REQUIRED`.
 
-## Fallen
+## Workflow
 
-- Werbung erkennt nur die Metadaten: FFH `adw_ad='true'`, Antenne Vorarlberg
-  `AdCreativeId='...'` (Stand 2026-12). Beide schieben sie beim Verbinden ein,
-  nicht jedes Mal. Neu verbinden hilft nur zufällig, nicht darauf bauen.
-- Mit `Station.USER_AGENT` kam bei 18 von 18 Versuchen keine Werbung, mit Android-
-  und Browser-Kennung meistens. Kann sich ändern: `LiveTest` prüft beide Wege.
-- Der ExoPlayer verbindet einen Livestrom nach einem Abriss erst neu, wenn sein
-  Puffer leer ist; der große Puffer überbrückt also auch Funklöcher.
-- Der Player darf im Hintergrund nicht in `STATE_IDLE` fallen: der Dienst verlöre
-  den Vordergrund und dürfte nicht wieder anlaufen. Daher `Stubborn`.
-- Den Titel eines `MediaItem` leer lassen, sonst verdeckt er den Songtitel.
-- Selbst-Update ohne Rückfrage braucht `UPDATE_PACKAGES_WITHOUT_USER_ACTION` im
-  Manifest, zusätzlich zu `USER_ACTION_NOT_REQUIRED`.
-
-## Ablauf
-
-- Jede Änderung beginnt mit einem GitHub-Issue. Branch `<issue>-<slug>` von
-  `main`, Pull Request mit `Closes #<issue>`. Nie direkt auf `main` pushen.
-- Pull Requests (auch die von Dependabot) mergen automatisch (Squash), sobald CI
-  und der Check „Linked ticket" grün sind; Entwürfe nicht.
-- Versionen gibt es nur als Git-Tags `vX.Y.Z`. Jeder Merge auf `main` bekommt die
-  nächste Patchversion; nie Versionsnummern in Dateien ändern. Minor/Major:
-  Actions -> Release.
-- Deploy: nach jedem Tag baut die CI (Job `publish`) das APK und legt es mit
-  `version.json` nach radio.krisperapps.de (Basic-Auth, `/etc/caddy/radio-access`).
-- Signiert wird immer mit demselben Schlüssel (Secret `SIGNING_KEYSTORE` =
-  `~/.android/debug.keystore` des Laptops); ein anderer verlangt Deinstallieren.
+- Every change starts with a GitHub issue. Branch `<issue>-<slug>` from `main`, pull
+  request with `Closes #<issue>`. Never push to `main` directly.
+- Pull requests (Dependabot's too) merge automatically (squash) once CI and the
+  "Linked ticket" check are green; drafts and forks do not.
+- Versions exist only as git tags `vX.Y.Z`. Every merge to `main` gets the next patch
+  version; never change version numbers in files. Minor/major: Actions -> Release.
+- After every tag the CI job `publish` attaches the APK and `version.json` to the
+  GitHub release. The app reads both, so keep their names.
+- The APK is always signed with the same key (secret `SIGNING_KEYSTORE`); with another
+  one users would have to uninstall first.
 - Details: CONTRIBUTING.md.

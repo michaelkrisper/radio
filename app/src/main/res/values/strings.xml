@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Radio</string>
+    <string name="widget_description">Start and stop the radio</string>
+    <string name="start">Start</string>
+    <string name="stop">Stop</string>
+    <string name="open">Open app</string>
 </resources>

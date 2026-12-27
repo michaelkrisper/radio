@@ -5,7 +5,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 
-/** Fuer das Selbst-Update; die Sender liest ExoPlayer. */
+/** For self-update, station search and images; ExoPlayer reads the streams. */
 object Http {
     class Res(val status: Int, val body: ByteArray) {
         val ok: Boolean get() = status in 200..299
@@ -23,6 +23,11 @@ object Http {
         for ((k, v) in headers) c.setRequestProperty(k, v)
         try {
             val status = c.responseCode
+            // HttpURLConnection does not follow redirects from http to https.
+            if (status in 300..399 && url.startsWith("http://")) {
+                val to = c.getHeaderField("Location").orEmpty()
+                if (to.startsWith("https://")) return get(to, *headers, timeoutMs = timeoutMs)
+            }
             val stream = (if (status in 200..299) c.inputStream else c.errorStream) ?: return Res(status, ByteArray(0))
             val out = ByteArrayOutputStream(1 shl 16)
             stream.use { it.copyTo(out) }

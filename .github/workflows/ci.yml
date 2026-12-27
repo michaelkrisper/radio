@@ -10,10 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  # Android-Builds auf GitHubs Runnern: am eigenen Server (3,8 GB) lagern zwei
-  # davon eine halbe Stunde aus und bremsen jede App dort.
   check:
-    name: Lint, Tests, Build
+    name: Lint, tests, build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -25,8 +23,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-      # Actions setzt CI=true, damit ist jede Kotlin-Warnung ein Fehler (wie lokal
-      # vor jedem Commit).
+      # Actions sets CI=true, which turns every Kotlin warning into an error (as
+      # locally before every commit).
       - run: ./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
 
   # Tags every tested commit on main with the next patch version (vX.Y.Z).
@@ -34,7 +32,7 @@ jobs:
     name: Version tag
     needs: [check]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     concurrency:
@@ -51,11 +49,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # Das APK samt Update-Zugang fuer das Selbst-Update auf radio.krisperapps.de.
-  # Signiert mit demselben Schluessel wie jede Installation, sonst nimmt Android
-  # das Update nicht.
+  # The APK for download and self-update. Signed with the same key as every
+  # installation, otherwise Android rejects the update.
   publish:
-    name: radio.krisperapps.de
+    name: GitHub release
     needs: [version]
     if: needs.version.outputs.version != ''
     runs-on: ubuntu-latest
@@ -63,9 +60,11 @@ jobs:
       group: publish
       cancel-in-progress: false
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -74,35 +73,32 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: true
-      - name: Update-Zugang, Schluessel
+      - name: Signing key
         env:
-          RADIO_UPDATE: ${{ secrets.RADIO_UPDATE }}
           SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
         run: |
-          mkdir -p app/src/main/assets ~/.android
-          printf '%s' "$RADIO_UPDATE" > app/src/main/assets/update.json
+          mkdir -p ~/.android
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > ~/.android/debug.keystore
       - run: ./gradlew -PradioVersion=${{ needs.version.outputs.version }} :app:assembleRelease
-      - name: Seite zusammenstellen
+      # The app reads version.json of the latest release to find updates. Minor and
+      # major releases already exist (Release workflow), patch releases do not.
+      - name: Publish
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           v="${VERSION#v}"
           IFS=. read -r major minor patch <<< "$v"
-          mkdir _site
-          cp app/build/outputs/apk/release/app-release.apk "_site/radio-$v.apk"
-          cp "_site/radio-$v.apk" _site/radio.apk
-          sed "s/VERSION/$v/" site/index.html > _site/index.html
+          mkdir _release
+          # always the same name: releases/latest/download/radio.apk stays a valid link
+          cp app/build/outputs/apk/release/app-release.apk _release/radio.apk
           jq -n --argjson code $((major * 1000000 + minor * 1000 + patch)) --arg name "$v" \
-            --arg apk "radio-$v.apk" --arg sha "$(sha256sum "_site/radio-$v.apk" | cut -d' ' -f1)" \
-            '{versionCode: $code, versionName: $name, apk: $apk, sha256: $sha}' > _site/version.json
-          cat _site/version.json
-      - name: Hochladen
-        env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
-          chmod 600 ~/.ssh/deploy
-          echo 'krisperapps.de ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMchrlhQI1OFJ2cEfQosiydiSPg498c/+Mggebk+zVLO' > ~/.ssh/known_hosts
-          rsync -rtz --delete -e 'ssh -i ~/.ssh/deploy' _site/ deploy@krisperapps.de:./
+            --arg apk radio.apk --arg sha "$(sha256sum _release/radio.apk | cut -d' ' -f1)" \
+            '{versionCode: $code, versionName: $name, apk: $apk, sha256: $sha}' > _release/version.json
+          cat _release/version.json
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            gh release upload "$VERSION" _release/* --clobber
+          else
+            gh release create "$VERSION" _release/* --verify-tag --title "$VERSION" --generate-notes
+          fi

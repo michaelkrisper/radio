@@ -7,5 +7,3 @@ local.properties
 .kotlin/
 CLAUDE.local.md
 
-# Update-Zugang zu radio.krisperapps.de: steckt im APK, nie im Repo (CI: Secret RADIO_UPDATE).
-app/src/main/assets/update.json

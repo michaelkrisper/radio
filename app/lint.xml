@@ -1,20 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <lint>
-    <!-- Nichts gepinnt: "+" ist Absicht, und "neuer verfuegbar" kann es nicht geben. -->
+    <!-- Nothing is pinned: "+" is intended, and there can be no "newer version available". -->
     <issue id="GradleDynamicVersion" severity="ignore" />
     <issue id="GradleDependency" severity="ignore" />
     <issue id="AndroidGradlePluginVersion" severity="ignore" />
     <issue id="NewerVersionAvailable" severity="ignore" />
-    <!-- Lint will mipmap-anydpi statt -v26; ohne -v26 findet aapt2 die
-         adaptiven Icons aber nicht mehr und der Build bricht ab. -->
+    <!-- Lint wants mipmap-anydpi instead of -v26, but without -v26 aapt2 no
+         longer finds the adaptive icons and the build fails. -->
     <issue id="ObsoleteSdkInt">
         <ignore path="src/main/res/mipmap-anydpi-v26" />
     </issue>
-    <!-- Sprachsuche im Auto lohnt fuer drei Sender nicht. -->
+    <!-- No voice search in the car: it would only cover the favorites. -->
     <issue id="MissingIntentFilterForMediaSearch" severity="ignore" />
     <issue id="MissingOnPlayFromSearch" severity="ignore" />
-    <!-- Muss fuer System, Bluetooth und Auto erreichbar sein; mehr als Senderwechsel kann niemand ausloesen. -->
+    <!-- System, Bluetooth and car need access; nobody can do more than control playback. -->
     <issue id="ExportedService">
         <ignore path="src/main/AndroidManifest.xml" />
+    </issue>
+    <!-- Reason given in the file. -->
+    <issue id="InsecureBaseConfiguration">
+        <ignore path="src/main/res/xml/network_security_config.xml" />
     </issue>
 </lint>

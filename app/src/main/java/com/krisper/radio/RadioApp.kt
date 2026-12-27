@@ -1,7 +1,9 @@
 package com.krisper.radio
 
 import android.app.Application
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.io.File
 import java.net.CookieHandler
 import java.net.CookieManager
 
@@ -9,21 +11,27 @@ class RadioApp : Application() {
     lateinit var updater: Updater
         private set
 
-    /** Einschlafzeit in `SystemClock.elapsedRealtime()`; null: aus. */
-    val sleepAt = MutableStateFlow<Long?>(null)
+    lateinit var stations: Stations
+        private set
 
-    /** Ob gerade Werbung verworfen wird. */
+    /** `id` of the last station, for the widget and the play button. */
+    var last: String?
+        get() = getSharedPreferences("radio", MODE_PRIVATE).getString("station", null)
+        set(id) = getSharedPreferences("radio", MODE_PRIVATE).edit { putString("station", id) }
+
+    /** Whether an ad is being skipped right now. */
     val inAd = MutableStateFlow(false)
 
-    /** Ob gespielt wird oder werden soll; solange kommt kein Update. */
+    /** Playing or about to; no update is installed meanwhile. */
     @Volatile var playing = false
 
     override fun onCreate() {
         super.onCreate()
         instance = this
         updater = Updater(this)
-        // Mit Sitzungs-Cookie laesst Antenne Vorarlberg nach einem Abriss die
-        // Werbung oft weg.
+        stations = Stations(File(filesDir, "favorites.json"))
+        // With its session cookie Antenne Vorarlberg often leaves out the ads
+        // after a reconnect.
         CookieHandler.setDefault(CookieManager())
     }
 

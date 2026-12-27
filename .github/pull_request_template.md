@@ -1,5 +1,5 @@
 Closes #
 
-## Was sich ändert
+## What changes
 
-## Wie es getestet wurde
+## How it was tested

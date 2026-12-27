@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # Bibliotheken und Plugins stehen auf "+" (nichts gepinnt); hier bleibt nur der Gradle-Wrapper.
+  # Libraries and plugins are on "+" (nothing pinned), which leaves the Gradle wrapper.
   - package-ecosystem: gradle
     directory: /
     schedule:
