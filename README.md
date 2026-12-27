@@ -37,9 +37,10 @@ play.
 2. Tap the downloaded file and choose _Install_. The first time, Android asks
    whether your browser may install apps.
 
-From then on the app keeps itself up to date. It downloads a new version when
-opened and installs it once nothing plays and the app is closed. For the first
-update Android asks once whether the app may install updates.
+From then on the app keeps itself up to date. It looks for a new version when opened
+and once a day while the phone lies idle, and installs it once nothing plays and the
+app is closed. For the first update Android asks once whether the app may install
+updates. Google Play Protect may want to scan a version it does not know yet.
 
 ## Usage
 

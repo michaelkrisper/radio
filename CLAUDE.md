@@ -41,7 +41,8 @@ RADIO_LIVE=1 ./gradlew :app:testDebugUnitTest --rerun --tests '*LiveTest*'  # as
   `artworkUri`, so it also shows on the lock screen. `ui/Picture` loads images.
 - `Widget`: `RemoteViews` in two widths, redrawn by the service on changes only; its
   button sends the play/pause key to the service.
-- `Updater`: self-update from GitHub releases; disabled in debug builds.
+- `Updater`: self-update from GitHub releases; disabled in debug builds. `UpdateJob`
+  runs it once a day while the phone lies idle.
 - `RadioApp`: what they share (stations, ad being skipped, updater).
 
 ## Pitfalls
