@@ -1,6 +1,6 @@
 package com.krisper.radio.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -74,36 +74,45 @@ fun SearchPane(model: RadioModel, state: RadioModel.State, favorites: List<Stati
         LaunchedEffect(search.found) { list.scrollToItem(0) }
         LazyColumn(Modifier.weight(1f), list) {
             items(search.found, key = { it.id }) { s ->
-                Hit(s, state.on && state.station?.id == s.id, favorites.any { it.id == s.id }, { model.tap(s) }, { model.toggle(s) })
+                Hit(s.logo, s.name, s.sub, state.on && state.id == s.id, { model.tap(s.id) }) { Heart(favorites.any { it.id == s.id }) { model.toggle(s) } }
             }
         }
     }
 }
 
-/** A tap plays the station, the heart makes it a favorite. */
+/** Makes a station or song a favorite or removes it from them. */
 @Composable
-private fun Hit(s: Station, on: Boolean, favorite: Boolean, onTap: () -> Unit, onHeart: () -> Unit) {
+internal fun Heart(on: Boolean, onClick: () -> Unit) {
+    IconButton(onClick) {
+        Icon(
+            if (on) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+            contentDescription = if (on) "Remove from favorites" else "Add to favorites",
+            tint = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+/** A station or song; a tap plays it. */
+@Composable
+internal fun Hit(
+    art: String, name: String, sub: String, on: Boolean,
+    onTap: () -> Unit, onLongPress: (() -> Unit)? = null, button: @Composable () -> Unit = {},
+) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onTap).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().combinedClickable(onLongClick = onLongPress, onClick = onTap).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Picture(s.logo, s.name, Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)))
+        Picture(art, name, Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)))
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text(
-                s.name, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+                name, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
                 style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             Text(
-                s.sub, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                sub, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onHeart) {
-            Icon(
-                if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription = if (favorite) "Remove from favorites" else "Add to favorites",
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
+        button()
     }
 }

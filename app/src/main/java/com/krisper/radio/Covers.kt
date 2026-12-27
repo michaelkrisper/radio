@@ -32,6 +32,13 @@ object Covers {
         return url
     }
 
+    /** The image itself, null without a match. Blocking. */
+    fun image(title: String): ByteArray? = try {
+        find(title)?.let { Http.get(it, timeoutMs = 10_000).expectOk().body }
+    } catch (_: IOException) {
+        null
+    }
+
     /** The first hit by that artist: for announcements and slogans iTunes finds just anything. */
     fun parse(json: String, artist: String): String? {
         val hits = JSONObject(json).getJSONArray("results")
@@ -44,7 +51,7 @@ object Covers {
         return null
     }
 
-    private fun words(s: String): Set<String> =
+    fun words(s: String): Set<String> =
         s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filterTo(mutableSetOf()) { it.length > 2 && it != "the" && it != "and" && it != "und" }
 
     /** Stations send "Artist - Title". */

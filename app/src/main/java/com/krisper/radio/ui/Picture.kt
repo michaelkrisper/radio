@@ -28,8 +28,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.net.URI
 
-/** Image from the web, kept in the cache; without one the initials on a color. */
+/** Image from the web, kept in the cache, or from a file; without one the initials on a color. */
 @Composable
 fun Picture(url: String, name: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current.applicationContext
@@ -63,7 +64,7 @@ private object Images {
 
     /** Null for anything that is not a readable image (SVG included). Blocking. */
     fun load(context: Context, url: String): ImageBitmap? {
-        val file = File(context.cacheDir, "images/${Updater.sha256(url.toByteArray())}")
+        val file = if (url.startsWith("file:")) File(URI(url)) else File(context.cacheDir, "images/${Updater.sha256(url.toByteArray())}")
         try {
             if (!file.exists()) {
                 val body = Http.get(url, timeoutMs = 10_000).expectOk().body

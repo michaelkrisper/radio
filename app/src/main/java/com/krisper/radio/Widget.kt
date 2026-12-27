@@ -41,8 +41,8 @@ class Widget : AppWidgetProvider() {
         }
 
         private fun lastStation(): String = RadioApp.instance.run {
-            stations.find(last) ?: stations.favorites.value.firstOrNull()
-        }?.name.orEmpty()
+            songs.find(last)?.from ?: (stations.find(last) ?: stations.favorites.value.firstOrNull())?.name
+        }.orEmpty()
 
         private fun views(context: Context, layout: Int) = RemoteViews(context.packageName, layout).apply {
             val on = now?.on == true

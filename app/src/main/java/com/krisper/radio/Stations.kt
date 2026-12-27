@@ -5,15 +5,18 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONException
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /** The favorites, stored as JSON, plus every station the search has shown. */
 class Stations(private val file: File) {
     private val list = MutableStateFlow(load())
-    private val seen = mutableMapOf<String, Station>()
+    private val seen = ConcurrentHashMap<String, Station>()
 
     val favorites: StateFlow<List<Station>> = list
 
-    fun find(id: String?): Station? = list.value.find { it.id == id } ?: seen[id]
+    fun find(id: String?): Station? = list.value.find { it.id == id } ?: id?.let(seen::get)
+
+    fun at(url: String): Station? = list.value.find { it.url == url } ?: seen.values.find { it.url == url }
 
     fun show(found: List<Station>) = found.forEach { seen[it.id] = it }
 

@@ -17,14 +17,14 @@ import kotlin.math.min
  *
  * Antenne Vorarlberg sends an ad within a second or two, FFH almost in real
  * time: dropping it would leave 20 seconds of silence. If it takes longer than
- * [WAIT_NS], a whole spare song is inserted. It plays to its end, then the
+ * [WAIT_NS], a whole saved song is inserted. It plays to its end, then the
  * station continues from where the ad ended. From then on the stream is a few
  * minutes ahead, and as long as that lasts further ads need no replacement.
  */
 class AdCut(
     private val interval: Int,
     private val bytesPerS: Int,
-    private val songs: Songs,
+    private val recorder: Recorder?,
     private val nanos: () -> Long = System::nanoTime,
 ) {
     private val audio = ByteArray(interval)
@@ -91,6 +91,11 @@ class AdCut(
         return n
     }
 
+    /** The connection has ended. */
+    fun close() {
+        recorder?.interrupted()
+    }
+
     private fun block(text: String) {
         val wasAd = inAd
         val playing = title
@@ -100,7 +105,7 @@ class AdCut(
         }
         if (!wasAd && !inAd) {
             val chunk = audio.copyOf()
-            songs.heard(chunk, playing)
+            recorder?.heard(chunk, playing)
             emit(chunk, title)
             return
         }
@@ -108,7 +113,7 @@ class AdCut(
             dropped = 0
             adSince = nanos()
             bridged = false
-            songs.interrupted()
+            recorder?.interrupted()
         }
         dropped += interval
         if (inAd && !bridged && nanos() - adSince > WAIT_NS) {
@@ -122,10 +127,10 @@ class AdCut(
 
     private fun bridge() {
         if (ahead > ENOUGH_S) return
-        val song = songs.next() ?: return
-        ahead += song.audio.size / bytesPerS
-        for (at in 0..song.audio.size - interval step interval) {
-            emit(song.audio.copyOfRange(at, at + interval), song.title)
+        val (name, song) = recorder?.spare() ?: return
+        ahead += song.size / bytesPerS
+        for (at in 0..song.size - interval step interval) {
+            emit(song.copyOfRange(at, at + interval), name)
         }
     }
 

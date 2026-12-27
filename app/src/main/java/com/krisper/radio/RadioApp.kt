@@ -14,7 +14,13 @@ class RadioApp : Application() {
     lateinit var stations: Stations
         private set
 
-    /** `id` of the last station, for the widget and the play button. */
+    val songs by lazy {
+        // Spare songs of versions up to 0.1.
+        File(cacheDir, "songs").deleteRecursively()
+        Songs(File(filesDir, "songs"))
+    }
+
+    /** `mediaId` of the last station or saved song, for the widget and the play button. */
     var last: String?
         get() = getSharedPreferences("radio", MODE_PRIVATE).getString("station", null)
         set(id) = getSharedPreferences("radio", MODE_PRIVATE).edit { putString("station", id) }

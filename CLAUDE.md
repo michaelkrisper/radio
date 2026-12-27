@@ -30,8 +30,11 @@ RADIO_LIVE=1 ./gradlew :app:testDebugUnitTest --rerun --tests '*LiveTest*'  # as
 
 - `stream/AdCut`: takes the ICY stream apart, drops blocks marked as ads and puts it
   back together; pure logic, tested.
-- `stream/Songs`: spare songs per station (cache), played in place of ads.
-- `stream/AdCutDataSource`: puts both between HTTP and ExoPlayer.
+- `stream/Recorder`: records the songs of one connection in memory and hands each to
+  `Songs` once it is over, marked as complete or not.
+- `stream/AdCutDataSource`: puts both between HTTP and ExoPlayer; files pass through.
+- `Songs`: the saved songs (`filesDir/songs`), for offline playback and in place of ads.
+  Their `mediaId` starts with `song:`; the service then plays files instead of a stream.
 - `stream/TitleRenderer`: reports the song titles, instead of Media3's `MetadataRenderer`.
 - `RadioService`: `MediaLibraryService` with ExoPlayer (background, Bluetooth,
   Android Auto). The UI only talks to it through a `MediaController`.
@@ -47,6 +50,10 @@ RADIO_LIVE=1 ./gradlew :app:testDebugUnitTest --rerun --tests '*LiveTest*'  # as
 
 ## Pitfalls
 
+- After connecting, some stations send their own name for up to 20 seconds of audio and
+  only then the title of the song that is already playing (as of 2026-12). Hence
+  `Recorder.SETTLE_S`: no song counts as heard from its start before that.
+- During news and talk many stations send "Station - Slogan" as the title for minutes.
 - Ads are recognizable by metadata only: AdsWizz `adw_ad='true'`, streaMonkey
   `AdCreativeId='...'` (as of 2026-12). Both insert them on connecting, though not
   every time. Reconnecting helps only by chance, do not rely on it.
