@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # Bibliotheken und Plugins stehen auf "+" (nichts gepinnt); hier bleibt nur der Gradle-Wrapper.
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      gradle:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # Majors included: separate PRs on the same workflow file block each other's auto-merge.
+    groups:
+      actions:
+        patterns: ["*"]

@@ -1,0 +1,15 @@
+name: Idee oder Verbesserung
+description: Etwas Neues vorschlagen oder etwas Bestehendes verbessern
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Worum geht es?
+      description: Was fehlt oder ist heute umständlich?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Vorschlag

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- Nichts gepinnt: "+" ist Absicht, und "neuer verfuegbar" kann es nicht geben. -->
+    <issue id="GradleDynamicVersion" severity="ignore" />
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <!-- Lint will mipmap-anydpi statt -v26; ohne -v26 findet aapt2 die
+         adaptiven Icons aber nicht mehr und der Build bricht ab. -->
+    <issue id="ObsoleteSdkInt">
+        <ignore path="src/main/res/mipmap-anydpi-v26" />
+    </issue>
+    <!-- Sprachsuche im Auto lohnt fuer drei Sender nicht. -->
+    <issue id="MissingIntentFilterForMediaSearch" severity="ignore" />
+    <issue id="MissingOnPlayFromSearch" severity="ignore" />
+    <!-- Muss fuer System, Bluetooth und Auto erreichbar sein; mehr als Senderwechsel kann niemand ausloesen. -->
+    <issue id="ExportedService">
+        <ignore path="src/main/AndroidManifest.xml" />
+    </issue>
+</lint>
