@@ -10,6 +10,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -27,6 +28,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.krisper.radio.stream.AdCutDataSource
 import com.krisper.radio.stream.Songs
+import com.krisper.radio.stream.TitleRenderer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -37,7 +39,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Plays the stations: in the background, on the lock screen, via Bluetooth and Android Auto. */
-@OptIn(UnstableApi::class)
+@OptIn(UnstableApi::class, ExperimentalApi::class)
 class RadioService : MediaLibraryService() {
     private val app get() = application as RadioApp
     private val scope = MainScope()
@@ -51,7 +53,7 @@ class RadioService : MediaLibraryService() {
         val source = DataSource.Factory {
             AdCutDataSource(http.createDataSource(), ::songsOf) { app.inAd.value = it }
         }
-        player = ExoPlayer.Builder(this)
+        player = ExoPlayer.Builder(this, TitleRenderer.Factory(this))
             .setMediaSourceFactory(ProgressiveMediaSource.Factory(source).setLoadErrorHandlingPolicy(Stubborn))
             // The song that replaces an ad arrives in one piece: take in all there is.
             .setLoadControl(
@@ -65,6 +67,10 @@ class RadioService : MediaLibraryService() {
                 true,
             )
             .setHandleAudioBecomingNoisy(true)
+            // Without this, controllers built on Media3 may not change the volume.
+            .setDeviceVolumeControlEnabled(true)
+            // Wakes up when there is something to do instead of every 10 ms.
+            .experimentalSetDynamicSchedulingEnabled(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         // The favorites form a playlist so that "next" switches stations; when a
