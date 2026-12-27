@@ -28,8 +28,8 @@ android {
 
     defaultConfig {
         applicationId = "com.krisper.radio"
-        // Android 14 is the oldest supported version.
-        minSdk = 34
+        // Android 17 is the oldest supported version.
+        minSdk = 37
         targetSdk = 37
         versionCode = versionCodeOf(radioVersion)
         versionName = radioVersion.removePrefix("v")

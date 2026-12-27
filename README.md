@@ -6,7 +6,7 @@ play.
 [![CI](https://github.com/michaelkrisper/radio/actions/workflows/ci.yml/badge.svg)](https://github.com/michaelkrisper/radio/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/michaelkrisper/radio?label=release)](https://github.com/michaelkrisper/radio/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Android 14+](https://img.shields.io/badge/Android-14%2B-3ddc84?logo=android&logoColor=white)
+![Android 17+](https://img.shields.io/badge/Android-17%2B-3ddc84?logo=android&logoColor=white)
 
 **[Download radio.apk](https://github.com/michaelkrisper/radio/releases/latest/download/radio.apk)**
 
@@ -34,7 +34,7 @@ play.
 ## Install
 
 1. Open the [download link](https://github.com/michaelkrisper/radio/releases/latest/download/radio.apk)
-   on your phone (Android 14 or newer).
+   on your phone (Android 17 or newer).
 2. Tap the downloaded file and choose _Install_. The first time, Android asks
    whether your browser may install apps.
 
