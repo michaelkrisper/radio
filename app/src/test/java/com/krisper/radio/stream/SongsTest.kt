@@ -43,11 +43,11 @@ class SongsTest {
     }
 
     @Test
-    fun keeps_a_handful() {
+    fun stops_recording_once_there_are_enough() {
         val s = songs()
         for (i in 0..10) s.play("Song $i", 100)
         assertEquals(Songs.KEEP, tmp.root.resolve("a").listFiles()!!.size)
-        assertEquals("Song 6", s.next()?.title)
+        assertEquals("Song 1", s.next()?.title)
     }
 
     @Test

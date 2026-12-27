@@ -80,8 +80,8 @@ The app talks to these services only:
 | Apple iTunes search | covers | artist and title of the song |
 | GitHub | updates | a normal request |
 
-Recorded songs stay in the app's cache on the phone, 30 at most; older ones are
-deleted.
+Recorded songs stay in the app's cache on the phone, two per station and ten in
+total at most.
 
 ## Build
 

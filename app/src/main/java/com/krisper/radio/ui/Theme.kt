@@ -9,18 +9,23 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** Dark, one accent color, large type: like the dial of an old radio. */
+/** Lavender on night blue, large type. */
 private val Scheme = darkColorScheme(
-    primary = Color(0xFFFFB454),
-    onPrimary = Color(0xFF14110D),
-    primaryContainer = Color(0xFF4A3214),
-    onPrimaryContainer = Color(0xFFFFE3BD),
-    background = Color(0xFF14110D),
-    onBackground = Color(0xFFEDE6DC),
-    surface = Color(0xFF211C16),
-    onSurface = Color(0xFFEDE6DC),
-    surfaceVariant = Color(0xFF2C261E),
-    onSurfaceVariant = Color(0xFFB3A898),
+    primary = Color(0xFFB8A4F5),
+    onPrimary = Color(0xFF12163A),
+    primaryContainer = Color(0xFF3F3780),
+    onPrimaryContainer = Color(0xFFE6E6FA),
+    secondaryContainer = Color(0xFF343B7A),
+    onSecondaryContainer = Color(0xFFE6E6FA),
+    background = Color(0xFF12163A),
+    onBackground = Color(0xFFE6E6FA),
+    surface = Color(0xFF1B2150),
+    onSurface = Color(0xFFE6E6FA),
+    surfaceVariant = Color(0xFF262D66),
+    onSurfaceVariant = Color(0xFFABA9D6),
+    surfaceContainer = Color(0xFF1F2558),
+    outline = Color(0xFF7D7BB0),
+    outlineVariant = Color(0xFF454B86),
     error = Color(0xFFFF8A80),
 )
 

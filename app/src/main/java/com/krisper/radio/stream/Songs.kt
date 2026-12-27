@@ -24,7 +24,8 @@ class Songs(private val dir: File, bytesPerS: Int, private val millis: () -> Lon
         if (title != this.title) {
             if (whole && rec.size() >= min) keep()
             // The first title after connecting is already under way.
-            whole = this.title.isNotEmpty() && title.isNotEmpty()
+            // Records only while one is missing: otherwise it would write to flash all day.
+            whole = this.title.isNotEmpty() && title.isNotEmpty() && files().size < KEEP
             this.title = title
             rec.reset()
         }
@@ -67,7 +68,6 @@ class Songs(private val dir: File, bytesPerS: Int, private val millis: () -> Lon
                 rec.writeTo(it)
             }
             tmp.renameTo(File(dir, "${millis()}.song"))
-            files().dropLast(KEEP).forEach { it.delete() }
             // All stations together: their directories are siblings.
             dir.parentFile?.walk()?.filter { it.extension == "song" }?.sortedBy { it.name }?.toList()
                 ?.dropLast(KEEP_ALL)?.forEach { it.delete() }
@@ -80,7 +80,7 @@ class Songs(private val dir: File, bytesPerS: Int, private val millis: () -> Lon
         dir.listFiles { f -> f.extension == "song" }.orEmpty().sortedBy { it.name }
 
     companion object {
-        const val KEEP = 4
-        const val KEEP_ALL = 30
+        const val KEEP = 2
+        const val KEEP_ALL = 10
     }
 }
