@@ -10,6 +10,13 @@
     <!-- otherwise Android asks on every self-update despite USER_ACTION_NOT_REQUIRED -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
+    <!-- Media3 only lets controllers pause that it recognizes, and for that the app
+         has to see them: Pixel Watch and Android Auto. -->
+    <queries>
+        <package android:name="com.google.android.apps.wear.companion" />
+        <package android:name="com.google.android.projection.gearhead" />
+    </queries>
+
     <application
         android:name=".RadioApp"
         android:allowBackup="false"
