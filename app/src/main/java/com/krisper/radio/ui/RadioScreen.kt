@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -106,11 +105,6 @@ private fun NowPlaying(model: RadioModel, state: RadioModel.State) {
                         if (state.saved) "Offline · ${state.station}" else state.station, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                }
-            }
-            if (state.saved) {
-                IconButton({ model.next() }) {
-                    Icon(Icons.Rounded.SkipNext, contentDescription = "Next song", Modifier.size(32.dp), MaterialTheme.colorScheme.primary)
                 }
             }
             IconButton(onClick = { model.tap(id) }, Modifier.size(60.dp)) {

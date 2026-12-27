@@ -110,8 +110,6 @@ class RadioModel(app: Application) : AndroidViewModel(app), Player.Listener {
         p.play()
     }
 
-    fun next() = player?.seekToNextMediaItem()
-
     fun like(s: Song) {
         viewModelScope.launch(Dispatchers.IO) { radio.songs.like(s) }
     }
