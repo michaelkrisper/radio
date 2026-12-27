@@ -12,10 +12,7 @@ import kotlin.concurrent.thread
 class UpdateJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
-            val updater = (application as RadioApp).updater
-            updater.check()
-            // downloaded earlier, but something was playing then
-            updater.installIfIdle()
+            (application as RadioApp).updater.check()
             jobFinished(params, false)
         }
         return true

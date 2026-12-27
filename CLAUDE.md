@@ -76,6 +76,8 @@ RADIO_LIVE=1 ./gradlew :app:testDebugUnitTest --rerun --tests '*LiveTest*'  # as
 - The search leaves out HLS stations: their streams carry neither titles nor ad
   markers, and the player would need another module.
 - Leave the title of a `MediaItem` empty, otherwise it hides the song title.
+- After a self-update the app cannot go on playing by itself: Android 17 ignores the audio
+  focus request of a service started from `MY_PACKAGE_REPLACED` (tried 2026-12).
 - Self-update without a prompt needs `UPDATE_PACKAGES_WITHOUT_USER_ACTION` in the
   manifest in addition to `USER_ACTION_NOT_REQUIRED`.
 

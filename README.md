@@ -39,9 +39,10 @@ play.
    whether your browser may install apps.
 
 From then on the app keeps itself up to date. It looks for a new version when opened
-and once a day while the phone lies idle, and installs it once nothing plays and the
-app is closed. For the first update Android asks once whether the app may install
-updates. Google Play Protect may want to scan a version it does not know yet.
+and once a day while the phone lies idle, and installs it right away. That closes the
+app: if it was playing, press play again. For the first update Android asks once whether
+the app may install updates. Google Play Protect may want to scan a version it does not
+know yet.
 
 ## Usage
 

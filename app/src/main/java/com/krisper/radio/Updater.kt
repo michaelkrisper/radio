@@ -15,8 +15,9 @@ import java.security.MessageDigest
 /**
  * Self-update from GitHub releases. After every merge CI builds the APK and
  * publishes it together with `version.json`. The app checks when opened and once a day
- * while the phone lies idle ([UpdateJob]), downloads a new version right away and
- * installs it once it is in the background and nothing plays: an update kills the process.
+ * while the phone lies idle ([UpdateJob]) and installs a new version right away. That
+ * kills the process and stops the music. Android 17 does not let the app continue it:
+ * without the user, what starts in the background stays silent.
  *
  * This works without a prompt because the app updates itself
  * (`USER_ACTION_NOT_REQUIRED` plus `UPDATE_PACKAGES_WITHOUT_USER_ACTION` in the
@@ -28,13 +29,12 @@ class Updater(private val app: RadioApp) {
     /** For the line at the very bottom; null while there is nothing to say. */
     val state = MutableStateFlow<String?>(null)
 
-    /** Whether the app is visible; nothing may be installed then. */
+    /** Whether the app is visible. */
     @Volatile var foreground = false
 
     /** Android wants a confirmation once; only a visible app can ask for it. */
     @Volatile var confirm: Intent? = null
 
-    @Volatile private var ready: Release? = null
     @Volatile private var lastCheck = 0L
     private val apkFile get() = File(app.cacheDir, "update.apk")
 
@@ -57,9 +57,10 @@ class Updater(private val app: RadioApp) {
 
     private val installed: Long get() = app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode
 
-    /** Checks at most once an hour and downloads a new version right away. Blocking. */
+    /** Checks at most once an hour and installs a new version right away. Blocking. */
+    @Synchronized
     fun check() {
-        if (!enabled || ready != null || System.currentTimeMillis() - lastCheck < HOUR_MS) return
+        if (!enabled || System.currentTimeMillis() - lastCheck < HOUR_MS) return
         lastCheck = System.currentTimeMillis()
         try {
             val res = Http.get("$RELEASES/latest/download/version.json")
@@ -74,9 +75,8 @@ class Updater(private val app: RadioApp) {
             val apk = Http.get("$RELEASES/download/v${r.name}/${r.apk}", timeoutMs = 300_000).expectOk().body
             if (sha256(apk) != r.sha256.lowercase()) throw IOException("checksum mismatch")
             apkFile.writeBytes(apk)
-            ready = r
-            state.value = "Update ${r.name} installs once nothing plays and the app is closed"
-            if (!foreground) installIfIdle()
+            state.value = "Installing update ${r.name} …"
+            install(r)
         } catch (e: IOException) {
             // the next start tries again
             lastCheck = 0
@@ -84,33 +84,26 @@ class Updater(private val app: RadioApp) {
         }
     }
 
-    /** In the background and paused: install the downloaded update. */
-    fun installIfIdle() {
-        val r = ready ?: return
-        if (foreground || app.playing) return
-        ready = null
-        try {
-            val pi = app.packageManager.packageInstaller
-            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-                setAppPackageName(app.packageName)
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-            }
-            val id = pi.createSession(params)
-            pi.openSession(id).use { s ->
-                s.openWrite("radio.apk", 0, apkFile.length()).use { out ->
-                    apkFile.inputStream().use { it.copyTo(out) }
-                    s.fsync(out)
-                }
-                val done = PendingIntent.getBroadcast(
-                    app, id, Intent(app, Installed::class.java),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-                )
-                s.commit(done.intentSender)
-            }
-        } catch (e: Exception) {
-            ready = r
-            state.value = "Update ${r.name}: ${e.message}"
+    private fun install(r: Release) = try {
+        val pi = app.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setAppPackageName(app.packageName)
+            setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
+        val id = pi.createSession(params)
+        pi.openSession(id).use { s ->
+            s.openWrite("radio.apk", 0, apkFile.length()).use { out ->
+                apkFile.inputStream().use { it.copyTo(out) }
+                s.fsync(out)
+            }
+            val done = PendingIntent.getBroadcast(
+                app, id, Intent(app, Installed::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+            )
+            s.commit(done.intentSender)
+        }
+    } catch (e: Exception) {
+        state.value = "Update ${r.name}: ${e.message}"
     }
 
     /** The installer's answer; on success it never arrives, the process is gone by then. */
@@ -119,8 +112,13 @@ class Updater(private val app: RadioApp) {
             val up = RadioApp.instance.updater
             when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                    up.confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-                    up.state.value = "Update: confirm once when you next open the app"
+                    val confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                    if (up.foreground && confirm != null) {
+                        context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } else {
+                        up.confirm = confirm
+                        up.state.value = "Update: confirm once when you next open the app"
+                    }
                 }
                 PackageInstaller.STATUS_SUCCESS -> up.state.value = null
                 // Not again right away: Android asks if silent updates follow each other closely.

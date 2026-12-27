@@ -102,8 +102,6 @@ class RadioService : MediaLibraryService() {
         showWidget(false)
         session.release()
         player.release()
-        app.playing = false
-        app.updater.installIfIdle()
         super.onDestroy()
     }
 
@@ -144,16 +142,12 @@ class RadioService : MediaLibraryService() {
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            app.playing = playWhenReady
             pause?.cancel()
             if (playWhenReady) return
             pause = scope.launch {
                 // Only disconnecting ends the transfer: the kernel would keep receiving for minutes.
                 delay(30_000)
                 player.stop()
-                // An update kills the process: wait until the pause turns out to last.
-                delay(30_000)
-                app.updater.installIfIdle()
             }
         }
 
